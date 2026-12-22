@@ -2,4 +2,22 @@
 <resources>
     <string name="app_name">xypi</string>
     <string name="home_favorites_empty">Tekan lama aplikasi untuk menambah favorit.</string>
+    <string name="status_active">Aktif</string>
+    <string name="status_inactive">Mati</string>
+    <string name="t1_title">Uji T1 — batas waktu</string>
+    <string name="t1_usage_permission">Izin akses penggunaan</string>
+    <string name="t1_overlay_permission">Izin tampil di atas aplikasi</string>
+    <string name="t1_notification_permission">Izin notifikasi</string>
+    <string name="t1_usage_rationale">Untuk menghitung waktu pakai, izinkan akses penggunaan. Data tetap di HP ini.</string>
+    <string name="t1_overlay_rationale">Untuk menampilkan layar batas waktu di atas aplikasi lain, izinkan tampil di atas aplikasi.</string>
+    <string name="t1_start_service">Mulai uji</string>
+    <string name="t1_stop_service">Berhenti</string>
+    <string name="t1_overlay_body">Waktu %1$s habis.</string>
+    <string name="t1_overlay_detail">Uji T1: aplikasi ini sudah berada di depan selama 1 menit.</string>
+    <string name="t1_overlay_progress">1 dari 1 menit</string>
+    <string name="t1_back">Kembali</string>
+    <string name="t1_channel_name">Uji T1 batas waktu</string>
+    <string name="t1_notification_title">Uji T1 batas waktu berjalan</string>
+    <string name="t1_notification_text">Memantau aplikasi di depan. Ketuk untuk kembali ke xypi.</string>
+    <string name="t1_notification_no_permission">Izin penggunaan belum aktif. Ketuk untuk membuka xypi.</string>
 </resources>
