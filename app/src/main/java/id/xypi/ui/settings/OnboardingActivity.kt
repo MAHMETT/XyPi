@@ -29,6 +29,7 @@ import androidx.lifecycle.lifecycleScope
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
+import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
 
@@ -37,8 +38,15 @@ class OnboardingActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            val context = LocalContext.current
+            val preferences = remember { AppPreferencesRepository(context) }
+            DisposableEffect(preferences) {
+                onDispose { preferences.close() }
+            }
+            val settings by preferences.settings.collectAsState()
+
+            XypiFontScaleProvider(settings.fontSize) {
             XypiTheme {
-                val context = LocalContext.current
                 val lifecycleOwner = LocalLifecycleOwner.current
 
                 val appRepository = remember { AppRepository(context).also { it.start() } }
@@ -46,12 +54,6 @@ class OnboardingActivity : ComponentActivity() {
                     onDispose { appRepository.close() }
                 }
                 val apps by appRepository.apps.collectAsState()
-
-                val preferences = remember { AppPreferencesRepository(context) }
-                DisposableEffect(preferences) {
-                    onDispose { preferences.close() }
-                }
-                val settings by preferences.settings.collectAsState()
 
                 var isDefaultLauncher by remember { mutableStateOf(checkDefaultLauncher()) }
                 var usageGranted by remember { mutableStateOf(hasUsageAccessPermission()) }
@@ -131,6 +133,7 @@ class OnboardingActivity : ComponentActivity() {
                         }
                     },
                 )
+            }
             }
         }
     }

@@ -10,14 +10,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
 import id.xypi.MainActivity
 import id.xypi.data.AppEntry
+import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.data.SessionRepository
+import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
 
@@ -42,8 +46,14 @@ class PauseActivity : ComponentActivity() {
             ?: packageName.ifBlank { "aplikasi" }
         val openTarget = intent.getBooleanExtra(EXTRA_OPEN_TARGET, false)
         setContent {
+            val context = LocalContext.current
+            val preferences = remember { AppPreferencesRepository(context) }
+            DisposableEffect(preferences) {
+                onDispose { preferences.close() }
+            }
+            val settings by preferences.settings.collectAsState()
+            XypiFontScaleProvider(settings.fontSize) {
             XypiTheme {
-                val context = LocalContext.current
                 val targetEntry = remember {
                     AppEntry(
                         packageName = packageName,
@@ -85,6 +95,7 @@ class PauseActivity : ComponentActivity() {
                         },
                     )
                 }
+            }
             }
         }
     }

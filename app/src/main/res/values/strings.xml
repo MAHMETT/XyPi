@@ -92,4 +92,15 @@
     <string name="settings_usage_permission">Izin akses penggunaan</string>
     <string name="settings_overlay_permission">Izin tampil di atas aplikasi</string>
     <string name="settings_notifications_permission">Izin notifikasi</string>
+    <string name="settings_menu_font_size">Ukuran font</string>
+    <string name="settings_font_size_body">Tampilan teks di seluruh xypi.</string>
+    <string name="font_size_small">Kecil</string>
+    <string name="font_size_normal">Normal</string>
+    <string name="font_size_large">Besar</string>
+    <string name="font_size_extra_large">Sangat besar</string>
+    <string name="settings_font_size_preview_title">Pratinjau</string>
+    <string name="settings_font_size_preview_app_name">WhatsApp</string>
+    <string name="settings_font_size_preview_body">Aplikasi favorit tampil di sini.</string>
+    <string name="settings_limits_count">%1$d aplikasi</string>
+    <string name="settings_permissions_summary">%1$d dari 3 aktif</string>
 </resources>

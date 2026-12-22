@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +51,9 @@ enum class AlphabetRailSide { Left, Right }
 
 private val InwardShift = 8.dp
 private val RailRowHeight = 20.dp
+private val RailTouchPadding = 24.dp
+private val RailPopupShift = 48.dp
+private val RailInactiveAlpha = 0.45f
 
 // Indeks huruf dari posisi Y: tiap huruf memiliki pita setinggi totalHeight / letterCount.
 internal fun railLetterIndexForOffset(offsetY: Float, totalHeight: Float, letterCount: Int): Int {
@@ -65,6 +68,7 @@ fun AlphabetRail(
     onLetterSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
     side: AlphabetRailSide = AlphabetRailSide.Right,
+    isActive: Boolean = false,
 ) {
     if (letters.isEmpty()) return
 
@@ -83,12 +87,29 @@ fun AlphabetRail(
     var dragIndex by remember { mutableStateOf<Int?>(null) }
     val activeIndex = dragIndex ?: letters.indexOf(activeLetter)
     val activeLetterText = letters.getOrNull(activeIndex).orEmpty()
+    val railActive = dragIndex != null || isActive
+    val highlightedIndex = if (railActive) activeIndex else -1
     val haptic = LocalHapticFeedback.current
     val latestOnSelected by rememberUpdatedState(onLetterSelected)
     val latestHaptic by rememberUpdatedState(haptic)
     val description = stringResource(R.string.rail_slider_description)
-    val maxShiftPx = with(LocalDensity.current) { InwardShift.toPx() }
+    val density = LocalDensity.current
+    val maxShiftPx = with(density) { InwardShift.toPx() }
     val inward = if (side == AlphabetRailSide.Right) -1f else 1f
+    val rowHeightPx = with(density) { RailRowHeight.toPx() }
+    val topPaddingPx = with(density) { RailTouchPadding.toPx() }
+    val contentHeightPx = rowHeightPx * letters.size
+    val popupShiftPx = with(density) { RailPopupShift.toPx() }
+    val draggingIndex = dragIndex
+    val popupOffsetY by animateFloatAsState(
+        targetValue = when {
+            draggingIndex != null -> (draggingIndex - (letters.size - 1) / 2f) * rowHeightPx
+            activeIndex >= 0 -> (activeIndex - (letters.size - 1) / 2f) * rowHeightPx
+            else -> 0f
+        },
+        animationSpec = waveSpec,
+        label = "railPopupOffset",
+    )
 
     Box(
         modifier = modifier
@@ -107,16 +128,24 @@ fun AlphabetRail(
                     true
                 }
             }
-            .pointerInput(letters) {
+            .pointerInput(letters, contentHeightPx, topPaddingPx) {
                 detectTapGestures { position ->
-                    val index = railLetterIndexForOffset(position.y, size.height.toFloat(), letters.size)
+                    val index = railLetterIndexForOffset(
+                        position.y - topPaddingPx,
+                        contentHeightPx,
+                        letters.size,
+                    )
                     if (index >= 0) latestOnSelected(letters[index])
                 }
             }
-            .pointerInput(letters) {
+            .pointerInput(letters, contentHeightPx, topPaddingPx) {
                 var lastIndex = -1
                 fun select(y: Float) {
-                    val index = railLetterIndexForOffset(y, size.height.toFloat(), letters.size)
+                    val index = railLetterIndexForOffset(
+                        y - topPaddingPx,
+                        contentHeightPx,
+                        letters.size,
+                    )
                     if (index < 0 || index == lastIndex) return
                     lastIndex = index
                     dragIndex = index
@@ -137,11 +166,15 @@ fun AlphabetRail(
                 )
             },
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = RailTouchPadding),
+        ) {
             letters.forEachIndexed { index, letter ->
-                val distance = abs(index - activeIndex)
+                val distance = abs(index - highlightedIndex)
                 val targetScale = when {
-                    activeIndex < 0 -> 1f
+                    highlightedIndex < 0 -> 1f
                     distance == 0 -> 1.6f
                     distance == 1 -> 1.3f
                     distance == 2 -> 1.15f
@@ -153,16 +186,18 @@ fun AlphabetRail(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = RailRowHeight),
+                        .height(RailRowHeight),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = letter,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (index == activeIndex) {
+                        color = if (index == highlightedIndex) {
                             MaterialTheme.colorScheme.onBackground
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                alpha = if (railActive) 1f else RailInactiveAlpha,
+                            )
                         },
                         maxLines = 1,
                         softWrap = false,
@@ -176,11 +211,31 @@ fun AlphabetRail(
                 }
             }
         }
+        if (draggingIndex != null) {
+            letters.getOrNull(draggingIndex)?.let { popupLetter ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .graphicsLayer {
+                            translationX = inward * popupShiftPx
+                            translationY = popupOffsetY
+                        },
+                ) {
+                    Text(
+                        text = popupLetter,
+                        style = MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun AlphabetRailPreviewContent(darkTheme: Boolean) {
+private fun AlphabetRailPreviewContent(darkTheme: Boolean, isActive: Boolean = false) {
     XypiTheme(darkTheme = darkTheme) {
         Box(
             modifier = Modifier
@@ -194,7 +249,8 @@ private fun AlphabetRailPreviewContent(darkTheme: Boolean) {
                 onLetterSelected = {},
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .width(40.dp),
+                    .width(48.dp),
+                isActive = isActive,
             )
         }
     }
@@ -216,4 +272,10 @@ private fun AlphabetRailPreviewDark() {
 @Composable
 private fun AlphabetRailPreviewLargeFont() {
     AlphabetRailPreviewContent(darkTheme = false)
+}
+
+@Preview(showBackground = true, widthDp = 120, heightDp = 320)
+@Composable
+private fun AlphabetRailPreviewActive() {
+    AlphabetRailPreviewContent(darkTheme = false, isActive = true)
 }

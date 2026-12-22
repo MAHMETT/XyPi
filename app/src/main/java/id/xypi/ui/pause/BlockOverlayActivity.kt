@@ -6,10 +6,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.lifecycleScope
 import id.xypi.MainActivity
+import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.DailyUsageRepository
+import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
 
@@ -41,6 +45,12 @@ class BlockOverlayActivity : ComponentActivity() {
             BlockShowMode.DailyLimit
         }
         setContent {
+            val preferences = remember { AppPreferencesRepository(applicationContext) }
+            DisposableEffect(preferences) {
+                onDispose { preferences.close() }
+            }
+            val settings by preferences.settings.collectAsState()
+            XypiFontScaleProvider(settings.fontSize) {
             XypiTheme {
                 val dailyUsageRepository = remember {
                     DailyUsageRepository(applicationContext)
@@ -80,6 +90,7 @@ class BlockOverlayActivity : ComponentActivity() {
                     },
                     mode = mode,
                 )
+            }
             }
         }
     }

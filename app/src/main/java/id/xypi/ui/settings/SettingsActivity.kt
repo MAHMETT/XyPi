@@ -26,6 +26,7 @@ import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.limit.LimitService
 import id.xypi.ui.drawer.AlphabetRailSide
+import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
 
@@ -34,8 +35,15 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            val context = LocalContext.current
+            val preferences = remember { AppPreferencesRepository(context) }
+            DisposableEffect(preferences) {
+                onDispose { preferences.close() }
+            }
+            val settings by preferences.settings.collectAsState()
+
+            XypiFontScaleProvider(settings.fontSize) {
             XypiTheme {
-                val context = LocalContext.current
                 val lifecycleOwner = LocalLifecycleOwner.current
 
                 val appRepository = remember { AppRepository(context).also { it.start() } }
@@ -43,12 +51,6 @@ class SettingsActivity : ComponentActivity() {
                     onDispose { appRepository.close() }
                 }
                 val apps by appRepository.apps.collectAsState()
-
-                val preferences = remember { AppPreferencesRepository(context) }
-                DisposableEffect(preferences) {
-                    onDispose { preferences.close() }
-                }
-                val settings by preferences.settings.collectAsState()
 
                 var usageGranted by remember { mutableStateOf(hasUsageAccessPermission()) }
                 var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
@@ -96,6 +98,7 @@ class SettingsActivity : ComponentActivity() {
                     } else {
                         AlphabetRailSide.Right
                     },
+                    fontSize = settings.fontSize,
                     customLabels = settings.customLabels,
                     onUsagePermissionClick = { openUsageAccessSettings() },
                     onOverlayPermissionClick = { openOverlaySettings() },
@@ -136,11 +139,15 @@ class SettingsActivity : ComponentActivity() {
                             )
                         }
                     },
+                    onFontSizeChange = { option ->
+                        lifecycleScope.launch { preferences.setFontSizeOption(option) }
+                    },
                     onUnhide = { entry ->
                         lifecycleScope.launch { preferences.setHidden(entry, false) }
                     },
                     onBack = { finish() },
                 )
+            }
             }
         }
     }

@@ -6,7 +6,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import id.xypi.data.FontSizeOption
 
 // Semua peran Material3 dipetakan ke 4 token monokrom agar tidak ada warna bawaan yang bocor.
 private fun monochromeScheme(
@@ -58,6 +62,21 @@ private fun monochromeScheme(
 
 private val LightColors = monochromeScheme(BgLight, InkLight, MutedLight, LineLight, dark = false)
 private val DarkColors = monochromeScheme(BgDark, InkDark, MutedDark, LineDark, dark = true)
+
+@Composable
+fun XypiFontScaleProvider(
+    option: FontSizeOption,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(
+            density = density.density,
+            fontScale = density.fontScale * option.factor,
+        ),
+        content = content,
+    )
+}
 
 @Composable
 fun XypiTheme(

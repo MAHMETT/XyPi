@@ -32,6 +32,7 @@ data class UserAppSettings(
     val limits: Map<String, Int> = emptyMap(),
     val onboardingCompleted: Boolean = false,
     val railSide: String = "right",
+    val fontSize: FontSizeOption = FontSizeOption.Normal,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_app_settings")
@@ -48,6 +49,7 @@ class AppPreferencesRepository(context: Context) {
     private val appLimitsKey = stringPreferencesKey("app_limits")
     private val onboardingCompletedKey = booleanPreferencesKey("onboarding_completed")
     private val railSideKey = stringPreferencesKey("rail_side")
+    private val fontSizeKey = stringPreferencesKey("font_size")
 
     private val settingsLoaded = MutableStateFlow(false)
     val isSettingsLoaded: StateFlow<Boolean> = settingsLoaded
@@ -71,6 +73,7 @@ class AppPreferencesRepository(context: Context) {
         limits = UserAppSettingsLogic.decodeLimitMap(this[appLimitsKey].orEmpty()),
         onboardingCompleted = this[onboardingCompletedKey] ?: false,
         railSide = UserAppSettingsLogic.normalizedRailSide(this[railSideKey].orEmpty()),
+        fontSize = FontSizeOption.fromStorageKey(this[fontSizeKey]),
     )
 
     fun close() {
@@ -146,6 +149,12 @@ class AppPreferencesRepository(context: Context) {
     suspend fun setRailSide(side: String) {
         appContext.dataStore.edit { prefs ->
             prefs[railSideKey] = UserAppSettingsLogic.normalizedRailSide(side)
+        }
+    }
+
+    suspend fun setFontSizeOption(option: FontSizeOption) {
+        appContext.dataStore.edit { prefs ->
+            prefs[fontSizeKey] = option.storageKey
         }
     }
 

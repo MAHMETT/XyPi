@@ -23,8 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +38,8 @@ import id.xypi.R
 import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
 import id.xypi.ui.theme.XypiTheme
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private data class DrawerSection(
@@ -92,6 +96,8 @@ fun AppDrawerScreen(
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    var railScrollJob by remember { mutableStateOf<Job?>(null) }
+    var programmaticScroll by remember { mutableStateOf(false) }
     val activeLetter by remember(listState, itemSections) {
         derivedStateOf { itemSections.getOrNull(listState.firstVisibleItemIndex) }
     }
@@ -127,15 +133,28 @@ fun AppDrawerScreen(
                 onLetterSelected = { letter ->
                     val target = sections.firstOrNull { it.key == letter }
                     if (target != null) {
-                        scope.launch { listState.scrollToItem(target.startIndex) }
+                        railScrollJob?.cancel()
+                        val job = scope.launch(start = CoroutineStart.LAZY) {
+                            try {
+                                listState.animateScrollToItem(target.startIndex)
+                            } finally {
+                                if (railScrollJob === coroutineContext[Job]) {
+                                    programmaticScroll = false
+                                }
+                            }
+                        }
+                        railScrollJob = job
+                        programmaticScroll = true
+                        job.start()
                     }
                 },
                 side = railSide,
+                isActive = programmaticScroll,
                 modifier = Modifier
                     .align(
                         if (railSide == AlphabetRailSide.Right) Alignment.CenterEnd else Alignment.CenterStart,
                     )
-                    .width(40.dp),
+                    .width(48.dp),
             )
         }
     }

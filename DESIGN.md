@@ -66,9 +66,11 @@ Sesi berakhir: modal yang sama di atas aplikasi berisi "Perpanjang" dan "Keluar"
 ```
 
 ## Rel huruf (direvisi 22 Des 2026, keputusan pemilik)
-- Area sentuh selebar 40 dp. Huruf kecil (gaya rail kompak 10/14 sp), rapat satu sama lain, dan seluruh kelompoknya di tengah secara vertikal; bukan tersebar dari ujung ke ujung layar.
+- Area sentuh selebar 48 dp dan lebih tinggi daripada kelompok hurufnya (padding sentuh 24 dp di atas dan bawah). Huruf kecil (gaya rail kompak 10/14 sp), rapat satu sama lain, dan seluruh kelompoknya di tengah secara vertikal; bukan tersebar dari ujung ke ujung layar.
+- Saat idle rel tidak aktif: semua huruf redup dengan skala normal. Rel hanya aktif ketika ada aksi (drag pada rel atau scroll animasi menuju huruf berjalan).
 - Saat diseret: huruf yang menonjol mengikuti posisi jari secara interaktif dan intuitif. Seret sampai mentok atas atau bawah tetap memilih huruf pertama/terakhir (seperti Niagara dan Minimalist Phone), walaupun daftar tidak bisa bergeser lebih jauh. Huruf aktif membesar (maksimal sekitar 1,6x) dan bergeser ke dalam agar tidak tertutup jempol; tetangganya mengikuti seperti gelombang.
-- Daftar langsung melompat, tanpa animasi scroll panjang.
+- Selama drag, popup huruf besar tampil di dekat rel pada posisi jari agar jelas huruf apa yang sedang digeser.
+- Daftar bergerak dengan animasi scroll menuju seksi huruf tujuan, ke atas maupun ke bawah.
 - Getar `TextHandleMove` sekali per pergantian huruf.
 - TalkBack: rel dibaca sebagai penggeser dengan nilai huruf aktif.
 

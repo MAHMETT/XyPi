@@ -38,6 +38,7 @@ import id.xypi.ui.pause.BlockOverlayActivity
 import id.xypi.ui.pause.PauseActivity
 import id.xypi.ui.settings.OnboardingActivity
 import id.xypi.ui.settings.SettingsActivity
+import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
 
@@ -122,6 +123,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                XypiFontScaleProvider(settings.fontSize) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Box(Modifier.fillMaxSize()) {
                     if (showDrawer) {
@@ -205,6 +207,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     }
+                }
                 }
             }
         }
