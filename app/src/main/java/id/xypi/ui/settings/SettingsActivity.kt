@@ -47,10 +47,7 @@ class SettingsActivity : ComponentActivity() {
             XypiTheme {
                 val lifecycleOwner = LocalLifecycleOwner.current
 
-                val appRepository = remember { AppRepository(context).also { it.start() } }
-                DisposableEffect(appRepository) {
-                    onDispose { appRepository.close() }
-                }
+                val appRepository = remember { AppRepository.get(context) }
                 val loadState by appRepository.loadState.collectAsState()
 
                 var usageGranted by remember { mutableStateOf(hasUsageAccessPermission()) }

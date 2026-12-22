@@ -62,13 +62,10 @@ class PauseActivity : ComponentActivity() {
                         profileKey = profileKey,
                     )
                 }
-                val appRepository = remember { AppRepository(context).also { it.start() } }
+                val appRepository = remember { AppRepository.get(context) }
                 val sessionRepository = remember { SessionRepository(context) }
-                DisposableEffect(appRepository, sessionRepository) {
-                    onDispose {
-                        appRepository.close()
-                        sessionRepository.close()
-                    }
+                DisposableEffect(sessionRepository) {
+                    onDispose { sessionRepository.close() }
                 }
                 Box(Modifier.fillMaxSize()) {
                     PauseScreen(

@@ -16,7 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -86,20 +85,14 @@ class AppRepository(
         scope.launch {
             mutex.withLock {
                 // Cache disk tampil dulu (kalau ada), baru sweep penuh di background.
-                loadCachedSnapshot()?.let { publish(it) }
+                loadCachedSnapshot()?.let { publish(AppListLogic.sortedApps(it)) }
                 runSweep()
             }
         }
     }
 
-    fun close() {
-        if (started) {
-            started = false
-            launcherApps.unregisterCallback(callback)
-        }
-        debounceJob?.cancel()
-        scope.cancel()
-    }
+    // Tidak ada close(): instance tunggal seumur proses (lihat get). Callback & scope
+    // mengikuti masa hidup proses launcher yang memang selalu hidup.
 
     fun refreshAsync() {
         scope.launch {
@@ -123,16 +116,17 @@ class AppRepository(
     private fun applyDelta(packageName: String, user: UserHandle, removed: Boolean) {
         scope.launch {
             mutex.withLock {
-                val current = (_loadState.value as? AppLoadState.Loaded)?.apps
-                if (current == null) {
+                val state = _loadState.value as? AppLoadState.Loaded
+                if (state == null) {
                     runSweep()
                     return@withLock
                 }
+                val current = state.apps
                 val updated = try {
                     withContext(ioDispatcher) {
                         currentCoroutineContext().ensureActive()
                         if (removed) {
-                            AppListLogic.withoutPackage(current, packageName, user.toString())
+                            AppListLogic.replacedPackage(current, packageName, user.toString(), emptyList())
                         } else {
                             val fresh = launcherApps.getActivityList(packageName, user)
                                 .map { it.toEntry(user) }
@@ -147,9 +141,9 @@ class AppRepository(
                 }
                 if (updated == null) {
                     runSweep()
-                } else {
-                    publish(updated)
-                    persist(updated)
+                } else if (updated != current) {
+                    publish(updated, state.partialFailure)
+                    if (!state.partialFailure) persist(updated)
                 }
             }
         }
@@ -169,7 +163,7 @@ class AppRepository(
         }
     }
 
-    suspend fun loadApps(): List<AppEntry> = withContext(ioDispatcher) {
+    private suspend fun loadApps(): List<AppEntry> = withContext(ioDispatcher) {
         val users = try {
             launcherApps.profiles.ifEmpty { listOf(Process.myUserHandle()) }
         } catch (e: Exception) {
@@ -195,9 +189,11 @@ class AppRepository(
         when (reduced) {
             is AppLoadState.Loaded -> {
                 publish(sorted, reduced.partialFailure)
-                persistLocked(sorted)
+                if (!reduced.partialFailure) persistLocked(sorted)
             }
-            else -> _loadState.value = reduced
+            else -> if (_loadState.value !is AppLoadState.Loaded) {
+                _loadState.value = reduced
+            }
         }
         sorted
     }
@@ -226,7 +222,7 @@ class AppRepository(
     }
 
     // Dipanggil dari dalam withContext(ioDispatcher) maupun dari mutex; tulis via file sementara + rename.
-    private fun persistLocked(apps: List<AppEntry>) {
+    private suspend fun persistLocked(apps: List<AppEntry>) = persistMutex.withLock {
         try {
             val tmp = File(appContext.filesDir, "app-list-cache.tsv.tmp")
             tmp.writeText(AppListCacheCodec.encode(apps))
@@ -283,7 +279,19 @@ class AppRepository(
         false
     }
 
-    private companion object {
-        const val DEBOUNCE_MS = 300L
+    companion object {
+        private const val DEBOUNCE_MS = 300L
+
+        // File cache dipakai bersama; serialisasi tulis.
+        private val persistMutex = Mutex()
+
+        @Volatile
+        private var instance: AppRepository? = null
+
+        // Satu instance untuk semua activity: callback LauncherApps terdaftar sekali,
+        // sweep/cache tidak digandakan tiap activity dibuat.
+        fun get(context: Context): AppRepository = instance ?: synchronized(this) {
+            instance ?: AppRepository(context).also { it.start(); instance = it }
+        }
     }
 }

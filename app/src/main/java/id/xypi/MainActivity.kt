@@ -46,10 +46,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             XypiTheme {
                 val context = LocalContext.current
-                val appRepository = remember { AppRepository(context).also { it.start() } }
-                DisposableEffect(appRepository) {
-                    onDispose { appRepository.close() }
-                }
+                val appRepository = remember { AppRepository.get(context) }
                 val loadState by appRepository.loadState.collectAsState()
 
                 val preferences = remember { AppPreferencesRepository(context) }

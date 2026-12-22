@@ -21,7 +21,9 @@ object AppListCacheCodec {
         for (line in text.lineSequence()) {
             if (line.isBlank()) continue
             val parts = line.split("\t", limit = 5)
-            if (parts.size < 5 || parts[0].isBlank() || parts[1].isBlank()) return null
+            if (
+                parts.size < 5 || parts[0].isBlank() || parts[1].isBlank() || parts[2].isBlank()
+            ) return null
             result += AppEntry(
                 packageName = parts[0],
                 className = parts[1],

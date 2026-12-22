@@ -38,13 +38,6 @@ object AppListLogic {
         current.filterNot { it.packageName == packageName && it.profileKey == profileKey } + fresh,
     )
 
-    fun withoutPackage(
-        current: List<AppEntry>,
-        packageName: String,
-        profileKey: String,
-    ): List<AppEntry> =
-        current.filterNot { it.packageName == packageName && it.profileKey == profileKey }
-
     fun filterApps(
         sortedApps: List<AppEntry>,
         query: String,

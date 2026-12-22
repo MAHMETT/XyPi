@@ -78,14 +78,8 @@ class AppListCacheTest {
     }
 
     @Test
-    fun withoutPackageRemovesOnlyMatchingPackageAndProfile() {
-        val current = listOf(
-            cacheEntry("com.a", label = "Alpha", profile = "UserHandle{0}"),
-            cacheEntry("com.a", label = "Alpha", profile = "UserHandle{10}"),
-            cacheEntry("com.b", label = "Beta", profile = "UserHandle{0}"),
-        )
-        val result = AppListLogic.withoutPackage(current, "com.a", "UserHandle{0}")
-        assertEquals(listOf("Alpha", "Beta"), result.map { it.label })
-        assertEquals("UserHandle{10}", result.first().profileKey)
+    fun blankProfileInvalidatesWholeSnapshot() {
+        assertNull(AppListCacheCodec.decode("com.a\tA\t \t0\tAlpha"))
+        assertNull(AppListCacheCodec.decode("com.a\tA\t\t0\tAlpha"))
     }
 }

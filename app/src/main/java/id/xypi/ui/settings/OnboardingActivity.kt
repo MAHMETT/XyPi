@@ -50,10 +50,7 @@ class OnboardingActivity : ComponentActivity() {
             XypiTheme {
                 val lifecycleOwner = LocalLifecycleOwner.current
 
-                val appRepository = remember { AppRepository(context).also { it.start() } }
-                DisposableEffect(appRepository) {
-                    onDispose { appRepository.close() }
-                }
+                val appRepository = remember { AppRepository.get(context) }
                 val loadState by appRepository.loadState.collectAsState()
 
                 var isDefaultLauncher by remember { mutableStateOf(checkDefaultLauncher()) }
