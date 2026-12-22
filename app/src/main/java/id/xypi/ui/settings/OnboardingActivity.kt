@@ -27,6 +27,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import id.xypi.data.AppListLogic
+import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.ui.theme.XypiFontScaleProvider
@@ -53,7 +54,7 @@ class OnboardingActivity : ComponentActivity() {
                 DisposableEffect(appRepository) {
                     onDispose { appRepository.close() }
                 }
-                val apps by appRepository.apps.collectAsState()
+                val loadState by appRepository.loadState.collectAsState()
 
                 var isDefaultLauncher by remember { mutableStateOf(checkDefaultLauncher()) }
                 var usageGranted by remember { mutableStateOf(hasUsageAccessPermission()) }
@@ -105,8 +106,9 @@ class OnboardingActivity : ComponentActivity() {
                     }
                 }
 
-                val visibleApps = remember(apps, settings.hiddenKeys) {
-                    AppListLogic.visibleApps(apps, settings.hiddenKeys)
+                val appsForUi = (loadState as? AppLoadState.Loaded)?.apps ?: emptyList()
+                val visibleApps = remember(appsForUi, settings.hiddenKeys) {
+                    AppListLogic.visibleApps(appsForUi, settings.hiddenKeys)
                 }
 
                 OnboardingScreen(
@@ -132,6 +134,8 @@ class OnboardingActivity : ComponentActivity() {
                             finish()
                         }
                     },
+                    loadState = loadState,
+                    onRetryLoadApps = { appRepository.retryLoad() },
                 )
             }
             }

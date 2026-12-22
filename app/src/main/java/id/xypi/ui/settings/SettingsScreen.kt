@@ -1,29 +1,14 @@
 package id.xypi.ui.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,20 +20,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import id.xypi.R
 import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
+import id.xypi.data.AppLoadState
 import id.xypi.data.FontSizeOption
+import id.xypi.ui.components.BackHeader
+import id.xypi.ui.components.NoteText
+import id.xypi.ui.components.SectionTitle
+import id.xypi.ui.components.StateMessage
+import id.xypi.ui.components.TextAction
+import id.xypi.ui.components.TextRow
+import id.xypi.ui.components.XypiScaffold
 import id.xypi.ui.drawer.AlphabetRailSide
+import id.xypi.ui.theme.Sizes
+import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 
@@ -77,6 +68,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     showSearchBar: Boolean,
     onToggleSearchBar: () -> Unit,
+    loadState: AppLoadState,
+    onRetryLoadApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var page by remember { mutableStateOf(SettingsPage.Menu) }
@@ -109,6 +102,8 @@ fun SettingsScreen(
         onBack = onBack,
         showSearchBar = showSearchBar,
         onToggleSearchBar = onToggleSearchBar,
+        loadState = loadState,
+        onRetryLoadApps = onRetryLoadApps,
         modifier = modifier,
     )
 }
@@ -138,45 +133,23 @@ private fun SettingsContent(
     onBack: () -> Unit,
     showSearchBar: Boolean,
     onToggleSearchBar: () -> Unit,
+    loadState: AppLoadState,
+    onRetryLoadApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     key(page) {
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 32.dp, top = 32.dp, end = 32.dp, bottom = 32.dp),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = {
-                        if (page == SettingsPage.Menu) {
-                            onBack()
-                        } else {
-                            onPageChange(SettingsPage.Menu)
-                        }
-                    },
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.limit_back),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                Text(
-                    text = stringResource(pageTitleRes(page)),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            Spacer(Modifier.height(16.dp))
+        XypiScaffold(modifier = modifier) {
+            BackHeader(
+                title = stringResource(pageTitleRes(page)),
+                onBack = {
+                    if (page == SettingsPage.Menu) {
+                        onBack()
+                    } else {
+                        onPageChange(SettingsPage.Menu)
+                    }
+                },
+            )
+            Spacer(Modifier.height(Space.sm))
 
             when (page) {
                 SettingsPage.Menu -> MenuPage(
@@ -204,10 +177,12 @@ private fun SettingsContent(
                 )
 
                 SettingsPage.Limits -> LimitsPage(
+                    loadState = loadState,
                     apps = apps,
                     disturbingKeys = disturbingKeys,
                     customLabels = customLabels,
                     onToggleLimitActive = onToggleLimitActive,
+                    onRetryLoadApps = onRetryLoadApps,
                 )
 
                 SettingsPage.Rail -> RailPage(
@@ -253,19 +228,24 @@ private fun MenuPage(
     onToggleSearchBar: () -> Unit,
 ) {
     val activePermissions = listOf(usageGranted, overlayGranted, notificationsGranted).count { it }
-    MenuRow(
+    TextRow(
         label = stringResource(R.string.settings_permissions_title),
-        summary = stringResource(R.string.settings_permissions_summary, activePermissions),
+        labelStyle = MaterialTheme.typography.titleLarge,
+        caption = stringResource(R.string.settings_permissions_summary, activePermissions),
         onClick = { onPageChange(SettingsPage.Permissions) },
+        labelMaxLines = 2,
     )
-    MenuRow(
+    TextRow(
         label = stringResource(R.string.settings_limits_title),
-        summary = stringResource(R.string.settings_limits_count, limitsCount),
+        labelStyle = MaterialTheme.typography.titleLarge,
+        caption = stringResource(R.string.settings_limits_count, limitsCount),
         onClick = { onPageChange(SettingsPage.Limits) },
+        labelMaxLines = 2,
     )
-    MenuRow(
+    TextRow(
         label = stringResource(R.string.settings_rail_title),
-        summary = stringResource(
+        labelStyle = MaterialTheme.typography.titleLarge,
+        caption = stringResource(
             if (railSide == AlphabetRailSide.Right) {
                 R.string.settings_rail_right
             } else {
@@ -273,25 +253,31 @@ private fun MenuPage(
             },
         ),
         onClick = { onPageChange(SettingsPage.Rail) },
+        labelMaxLines = 2,
     )
-    MenuRow(
+    TextRow(
         label = stringResource(R.string.settings_menu_font_size),
-        summary = fontSizeLabel(fontSize),
+        labelStyle = MaterialTheme.typography.titleLarge,
+        caption = fontSizeLabel(fontSize),
         onClick = { onPageChange(SettingsPage.FontSize) },
+        labelMaxLines = 2,
     )
-    SettingsRow(
+    TextRow(
         label = stringResource(R.string.settings_search_bar),
-        status = stringResource(
+        labelStyle = MaterialTheme.typography.titleLarge,
+        statusText = stringResource(
             if (showSearchBar) R.string.status_active else R.string.status_inactive,
         ),
-        active = showSearchBar,
+        statusActive = showSearchBar,
         onClick = onToggleSearchBar,
-        labelStyle = MaterialTheme.typography.titleLarge,
+        labelMaxLines = 2,
     )
-    MenuRow(
+    TextRow(
         label = stringResource(R.string.settings_hidden_title),
-        summary = stringResource(R.string.settings_limits_count, hiddenCount),
+        labelStyle = MaterialTheme.typography.titleLarge,
+        caption = stringResource(R.string.settings_limits_count, hiddenCount),
         onClick = { onPageChange(SettingsPage.Hidden) },
+        labelMaxLines = 2,
     )
 }
 
@@ -307,69 +293,95 @@ private fun PermissionsPage(
     onNotificationsPermissionClick: () -> Unit,
 ) {
     if (serviceRunning) {
-        SettingsRow(
+        TextRow(
             label = stringResource(R.string.limit_notification_title),
-            status = stringResource(R.string.status_active),
-            active = true,
+            labelStyle = MaterialTheme.typography.bodyLarge,
+            statusText = stringResource(R.string.status_active),
+            statusActive = true,
             onClick = onToggleServiceClick,
+            labelMaxLines = 2,
         )
     } else {
-        SettingsRow(
+        TextRow(
             label = stringResource(R.string.settings_service_inactive),
-            status = null,
-            active = false,
+            labelStyle = MaterialTheme.typography.bodyLarge,
             onClick = onToggleServiceClick,
+            labelMaxLines = Int.MAX_VALUE,
         )
     }
-    SettingsRow(
+    TextRow(
         label = stringResource(R.string.settings_usage_permission),
-        status = permissionStatus(usageGranted),
-        active = usageGranted,
+        labelStyle = MaterialTheme.typography.bodyLarge,
+        statusText = permissionStatus(usageGranted),
+        statusActive = usageGranted,
         onClick = onUsagePermissionClick,
+        labelMaxLines = 2,
     )
-    Rationale(R.string.t1_usage_rationale)
-    SettingsRow(
+    NoteText(
+        text = stringResource(R.string.t1_usage_rationale),
+        modifier = Modifier.padding(bottom = Space.xs),
+    )
+    TextRow(
         label = stringResource(R.string.settings_overlay_permission),
-        status = permissionStatus(overlayGranted),
-        active = overlayGranted,
+        labelStyle = MaterialTheme.typography.bodyLarge,
+        statusText = permissionStatus(overlayGranted),
+        statusActive = overlayGranted,
         onClick = onOverlayPermissionClick,
+        labelMaxLines = 2,
     )
-    Rationale(R.string.t1_overlay_rationale)
-    SettingsRow(
+    NoteText(
+        text = stringResource(R.string.t1_overlay_rationale),
+        modifier = Modifier.padding(bottom = Space.xs),
+    )
+    TextRow(
         label = stringResource(R.string.settings_notifications_permission),
-        status = permissionStatus(notificationsGranted),
-        active = notificationsGranted,
+        labelStyle = MaterialTheme.typography.bodyLarge,
+        statusText = permissionStatus(notificationsGranted),
+        statusActive = notificationsGranted,
         onClick = onNotificationsPermissionClick,
+        labelMaxLines = 2,
     )
 }
 
 @Composable
 private fun LimitsPage(
+    loadState: AppLoadState,
     apps: List<AppEntry>,
     disturbingKeys: Set<String>,
     customLabels: Map<String, String>,
     onToggleLimitActive: (AppEntry) -> Unit,
+    onRetryLoadApps: () -> Unit,
 ) {
-    Text(
+    NoteText(
         text = stringResource(R.string.settings_limits_intro),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 8.dp),
+        modifier = Modifier.padding(bottom = Space.xs),
     )
-    if (apps.isEmpty()) {
-        MutedText(R.string.drawer_empty)
-    } else {
-        apps.forEach { entry ->
-            val active = entry.identityKey() in disturbingKeys
-            SettingsRow(
-                label = AppListLogic.displayLabel(entry, customLabels),
-                status = stringResource(
-                    if (active) R.string.status_active else R.string.status_inactive,
-                ),
-                active = active,
-                onClick = { onToggleLimitActive(entry) },
-                labelStyle = MaterialTheme.typography.headlineSmall,
-            )
+    when (loadState) {
+        AppLoadState.Loading -> StateMessage(
+            text = stringResource(R.string.common_loading_apps),
+        )
+
+        AppLoadState.Failed -> StateMessage(
+            text = stringResource(R.string.common_load_failed_apps),
+            actionLabel = stringResource(R.string.common_retry),
+            onAction = onRetryLoadApps,
+        )
+
+        is AppLoadState.Loaded -> if (apps.isEmpty()) {
+            NoteText(text = stringResource(R.string.drawer_empty))
+        } else {
+            apps.forEach { entry ->
+                val active = entry.identityKey() in disturbingKeys
+                TextRow(
+                    label = AppListLogic.displayLabel(entry, customLabels),
+                    labelStyle = MaterialTheme.typography.headlineSmall,
+                    statusText = stringResource(
+                        if (active) R.string.status_active else R.string.status_inactive,
+                    ),
+                    statusActive = active,
+                    onClick = { onToggleLimitActive(entry) },
+                )
+            }
         }
     }
 }
@@ -380,17 +392,21 @@ private fun RailPage(
     onRailSideChange: (AlphabetRailSide) -> Unit,
 ) {
     val rightSelected = railSide == AlphabetRailSide.Right
-    SettingsRow(
+    TextRow(
         label = stringResource(R.string.settings_rail_right),
-        status = if (rightSelected) stringResource(R.string.status_active) else null,
-        active = rightSelected,
+        labelStyle = MaterialTheme.typography.bodyLarge,
+        statusText = if (rightSelected) stringResource(R.string.status_active) else null,
+        statusActive = rightSelected,
         onClick = { onRailSideChange(AlphabetRailSide.Right) },
+        labelMaxLines = 2,
     )
-    SettingsRow(
+    TextRow(
         label = stringResource(R.string.settings_rail_left),
-        status = if (!rightSelected) stringResource(R.string.status_active) else null,
-        active = !rightSelected,
+        labelStyle = MaterialTheme.typography.bodyLarge,
+        statusText = if (!rightSelected) stringResource(R.string.status_active) else null,
+        statusActive = !rightSelected,
         onClick = { onRailSideChange(AlphabetRailSide.Left) },
+        labelMaxLines = 2,
     )
 }
 
@@ -400,29 +416,27 @@ private fun FontSizePage(
     onFontSizeChange: (FontSizeOption) -> Unit,
 ) {
     var selectedOption by remember(fontSize) { mutableStateOf(fontSize) }
-    Text(
+    NoteText(
         text = stringResource(R.string.settings_font_size_body),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 8.dp),
+        modifier = Modifier.padding(bottom = Space.xs),
     )
     FontSizeOption.entries.forEach { option ->
         val selected = option == selectedOption
-        SettingsRow(
+        TextRow(
             label = fontSizeLabel(option),
-            status = if (selected) stringResource(R.string.status_active) else null,
-            active = selected,
+            labelStyle = MaterialTheme.typography.bodyLarge,
+            statusText = if (selected) stringResource(R.string.status_active) else null,
+            statusActive = selected,
             onClick = {
                 selectedOption = option
                 onFontSizeChange(option)
             },
+            labelMaxLines = 2,
         )
     }
-    Text(
+    SectionTitle(
         text = stringResource(R.string.settings_font_size_preview_title),
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(top = 32.dp, bottom = 8.dp),
+        modifier = Modifier.padding(top = Space.lg, bottom = Space.xs),
     )
     val density = LocalDensity.current
     CompositionLocalProvider(
@@ -431,7 +445,7 @@ private fun FontSizePage(
             fontScale = density.fontScale,
         ),
     ) {
-        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(vertical = Space.xs)) {
             Text(
                 text = stringResource(R.string.settings_font_size_preview_app_name),
                 style = MaterialTheme.typography.headlineSmall,
@@ -441,13 +455,13 @@ private fun FontSizePage(
                 text = stringResource(R.string.settings_font_size_preview_body),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = Space.xs),
             )
             Text(
                 text = stringResource(R.string.settings_font_size_preview_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = Space.xs),
             )
         }
     }
@@ -460,72 +474,32 @@ private fun HiddenPage(
     onUnhide: (AppEntry) -> Unit,
 ) {
     if (hiddenApps.isEmpty()) {
-        MutedText(R.string.settings_hidden_empty)
+        NoteText(text = stringResource(R.string.settings_hidden_empty))
     } else {
         hiddenApps.forEach { entry ->
-            SettingsRow(
-                label = AppListLogic.displayLabel(entry, customLabels),
-                status = stringResource(R.string.settings_unhide),
-                active = false,
-                onClick = { onUnhide(entry) },
-                labelStyle = MaterialTheme.typography.headlineSmall,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = Sizes.touch)
+                    .padding(vertical = Space.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            ) {
+                Text(
+                    text = AppListLogic.displayLabel(entry, customLabels),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                TextAction(
+                    label = stringResource(R.string.settings_unhide),
+                    onClick = { onUnhide(entry) },
+                )
+            }
         }
     }
-}
-
-@Composable
-private fun MenuRow(
-    label: String,
-    summary: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-            .background(if (pressed) MaterialTheme.colorScheme.outline else Color.Transparent)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(vertical = 8.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = summary,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun Rationale(textRes: Int) {
-    Text(
-        text = stringResource(textRes),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 8.dp),
-    )
-}
-
-@Composable
-private fun MutedText(textRes: Int) {
-    Text(
-        text = stringResource(textRes),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 @Composable
@@ -541,57 +515,6 @@ private fun fontSizeLabel(option: FontSizeOption): String = stringResource(
         FontSizeOption.ExtraLarge -> R.string.font_size_extra_large
     },
 )
-
-@Composable
-private fun SettingsRow(
-    label: String,
-    status: String?,
-    active: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    labelStyle: TextStyle? = null,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-            .background(if (pressed) MaterialTheme.colorScheme.outline else Color.Transparent)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            text = label,
-            style = labelStyle ?: MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = if (status == null) Int.MAX_VALUE else 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (status != null) {
-            Text(
-                text = status,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                ),
-                color = if (active) {
-                    MaterialTheme.colorScheme.onBackground
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
-            )
-        }
-    }
-}
 
 private fun previewEntry(label: String) = AppEntry(
     label = label,
@@ -638,6 +561,8 @@ private fun SettingsPreviewContent(
         onBack = {},
         showSearchBar = true,
         onToggleSearchBar = {},
+        loadState = AppLoadState.Loaded(PreviewApps),
+        onRetryLoadApps = {},
     )
 }
 

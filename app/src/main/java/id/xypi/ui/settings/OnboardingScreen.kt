@@ -1,51 +1,39 @@
 package id.xypi.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.xypi.R
 import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
+import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.UserAppSettingsLogic
+import id.xypi.ui.components.NoteText
+import id.xypi.ui.components.SectionTitle
+import id.xypi.ui.components.StateMessage
+import id.xypi.ui.components.TextAction
+import id.xypi.ui.components.TextRow
+import id.xypi.ui.components.XypiScaffold
+import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
 
 private const val LAST_STEP = 3
@@ -63,6 +51,8 @@ fun OnboardingScreen(
     onOverlayPermissionClick: () -> Unit,
     onNotificationsPermissionClick: () -> Unit,
     onFinish: (favoriteKeys: List<String>, disturbingKeys: Set<String>) -> Unit,
+    loadState: AppLoadState,
+    onRetryLoadApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var step by remember { mutableStateOf(0) }
@@ -98,6 +88,8 @@ fun OnboardingScreen(
         onBack = { if (step > 0) step -= 1 },
         onNext = { if (step < LAST_STEP) step += 1 },
         onFinish = { onFinish(favoriteKeys, disturbingKeys) },
+        loadState = loadState,
+        onRetryLoadApps = onRetryLoadApps,
         modifier = modifier,
     )
 }
@@ -123,16 +115,17 @@ internal fun OnboardingContent(
     onBack: () -> Unit,
     onNext: () -> Unit,
     onFinish: () -> Unit,
+    loadState: AppLoadState,
+    onRetryLoadApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sortedApps = remember(apps) { AppListLogic.sortedApps(apps) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(start = 32.dp, top = 64.dp, end = 32.dp, bottom = 16.dp),
+    XypiScaffold(
+        modifier = modifier,
+        topMargin = 64.dp,
+        bottomMargin = 16.dp,
+        scrollable = false,
     ) {
         when (step) {
             0 -> DefaultStep(
@@ -147,6 +140,8 @@ internal fun OnboardingContent(
                 customLabels = customLabels,
                 selectedKeys = favoriteKeys.toSet(),
                 onToggle = onToggleFavorite,
+                loadState = loadState,
+                onRetryLoadApps = onRetryLoadApps,
                 modifier = Modifier.weight(1f),
             )
             2 -> AppToggleStep(
@@ -156,6 +151,8 @@ internal fun OnboardingContent(
                 customLabels = customLabels,
                 selectedKeys = disturbingKeys,
                 onToggle = onToggleDisturbing,
+                loadState = loadState,
+                onRetryLoadApps = onRetryLoadApps,
                 modifier = Modifier.weight(1f),
             )
             else -> LimitsStep(
@@ -168,37 +165,22 @@ internal fun OnboardingContent(
                 modifier = Modifier.weight(1f),
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.sm))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             if (step > 0) {
-                NavButton(text = stringResource(R.string.onboarding_back), onClick = onBack)
+                TextAction(label = stringResource(R.string.onboarding_back), onClick = onBack)
             }
             if (step < LAST_STEP) {
-                NavButton(text = stringResource(R.string.onboarding_skip), onClick = onNext)
-                NavButton(text = stringResource(R.string.onboarding_next), onClick = onNext)
+                TextAction(label = stringResource(R.string.onboarding_skip), onClick = onNext)
+                TextAction(label = stringResource(R.string.onboarding_next), onClick = onNext)
             } else {
-                NavButton(text = stringResource(R.string.onboarding_finish), onClick = onFinish)
+                TextAction(label = stringResource(R.string.onboarding_finish), onClick = onFinish)
             }
         }
     }
-}
-
-@Composable
-private fun StepHeader(title: String, body: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
-    Spacer(Modifier.height(16.dp))
-    Text(
-        text = body,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
 }
 
 @Composable
@@ -212,32 +194,21 @@ private fun DefaultStep(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
     ) {
-        StepHeader(
-            title = stringResource(R.string.onboarding_default_title),
-            body = stringResource(R.string.onboarding_default_body),
-        )
-        Spacer(Modifier.height(32.dp))
-        TextButton(
+        SectionTitle(text = stringResource(R.string.onboarding_default_title))
+        Spacer(Modifier.height(Space.sm))
+        NoteText(text = stringResource(R.string.onboarding_default_body))
+        Spacer(Modifier.height(Space.lg))
+        TextAction(
+            label = stringResource(
+                if (isDefaultLauncher) {
+                    R.string.onboarding_default_done
+                } else {
+                    R.string.onboarding_default_button
+                },
+            ),
             onClick = onRequestDefaultLauncher,
             enabled = !isDefaultLauncher,
-            contentPadding = PaddingValues(0.dp),
-            colors = ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onBackground,
-                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    if (isDefaultLauncher) {
-                        R.string.onboarding_default_done
-                    } else {
-                        R.string.onboarding_default_button
-                    },
-                ),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
+        )
     }
 }
 
@@ -249,32 +220,52 @@ private fun AppToggleStep(
     customLabels: Map<String, String>,
     selectedKeys: Set<String>,
     onToggle: (AppEntry) -> Unit,
+    loadState: AppLoadState,
+    onRetryLoadApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        StepHeader(title = title, body = body)
-        Spacer(Modifier.height(16.dp))
+        SectionTitle(text = title)
+        Spacer(Modifier.height(Space.sm))
+        NoteText(text = body)
+        Spacer(Modifier.height(Space.sm))
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            if (apps.isEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(R.string.drawer_empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            when (loadState) {
+                AppLoadState.Loading -> item {
+                    StateMessage(text = stringResource(R.string.common_loading_apps))
+                }
+
+                AppLoadState.Failed -> item {
+                    StateMessage(
+                        text = stringResource(R.string.common_load_failed_apps),
+                        actionLabel = stringResource(R.string.common_retry),
+                        onAction = onRetryLoadApps,
                     )
                 }
-            }
-            items(apps, key = { it.identityKey() }) { entry ->
-                ToggleRow(
-                    label = AppListLogic.displayLabel(entry, customLabels),
-                    active = entry.identityKey() in selectedKeys,
-                    labelStyle = MaterialTheme.typography.headlineSmall,
-                    onClick = { onToggle(entry) },
-                )
+
+                is AppLoadState.Loaded -> {
+                    if (apps.isEmpty()) {
+                        item {
+                            StateMessage(text = stringResource(R.string.drawer_empty))
+                        }
+                    }
+                    items(apps, key = { it.identityKey() }) { entry ->
+                        val active = entry.identityKey() in selectedKeys
+                        TextRow(
+                            label = AppListLogic.displayLabel(entry, customLabels),
+                            labelStyle = MaterialTheme.typography.headlineSmall,
+                            statusText = stringResource(
+                                if (active) R.string.status_active else R.string.status_inactive,
+                            ),
+                            statusActive = active,
+                            onClick = { onToggle(entry) },
+                        )
+                    }
+                }
             }
         }
     }
@@ -295,91 +286,39 @@ private fun LimitsStep(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
     ) {
-        StepHeader(
-            title = stringResource(R.string.onboarding_limits_title),
-            body = stringResource(R.string.onboarding_limits_body),
-        )
-        Spacer(Modifier.height(24.dp))
-        ToggleRow(
+        SectionTitle(text = stringResource(R.string.onboarding_limits_title))
+        Spacer(Modifier.height(Space.sm))
+        NoteText(text = stringResource(R.string.onboarding_limits_body))
+        Spacer(Modifier.height(Space.md))
+        TextRow(
             label = stringResource(R.string.settings_usage_permission),
-            active = usageGranted,
-            onClick = onUsageClick,
-        )
-        ToggleRow(
-            label = stringResource(R.string.settings_overlay_permission),
-            active = overlayGranted,
-            onClick = onOverlayClick,
-        )
-        ToggleRow(
-            label = stringResource(R.string.settings_notifications_permission),
-            active = notificationsGranted,
-            onClick = onNotificationsClick,
-        )
-    }
-}
-
-@Composable
-private fun ToggleRow(
-    label: String,
-    active: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    labelStyle: TextStyle = MaterialTheme.typography.bodyLarge,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-            .background(if (pressed) MaterialTheme.colorScheme.outline else Color.Transparent)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            text = label,
-            style = labelStyle,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = stringResource(if (active) R.string.status_active else R.string.status_inactive),
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+            labelStyle = MaterialTheme.typography.bodyLarge,
+            statusText = stringResource(
+                if (usageGranted) R.string.status_active else R.string.status_inactive,
             ),
-            color = if (active) {
-                MaterialTheme.colorScheme.onBackground
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            maxLines = 1,
+            statusActive = usageGranted,
+            onClick = onUsageClick,
+            labelMaxLines = 2,
         )
-    }
-}
-
-@Composable
-private fun NavButton(text: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.textButtonColors(
-            contentColor = MaterialTheme.colorScheme.onBackground,
-        ),
-        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
+        TextRow(
+            label = stringResource(R.string.settings_overlay_permission),
+            labelStyle = MaterialTheme.typography.bodyLarge,
+            statusText = stringResource(
+                if (overlayGranted) R.string.status_active else R.string.status_inactive,
+            ),
+            statusActive = overlayGranted,
+            onClick = onOverlayClick,
+            labelMaxLines = 2,
+        )
+        TextRow(
+            label = stringResource(R.string.settings_notifications_permission),
+            labelStyle = MaterialTheme.typography.bodyLarge,
+            statusText = stringResource(
+                if (notificationsGranted) R.string.status_active else R.string.status_inactive,
+            ),
+            statusActive = notificationsGranted,
+            onClick = onNotificationsClick,
+            labelMaxLines = 2,
         )
     }
 }
@@ -430,6 +369,8 @@ private fun OnboardingPreviewContent(
         onBack = {},
         onNext = {},
         onFinish = {},
+        loadState = AppLoadState.Loaded(PreviewApps),
+        onRetryLoadApps = {},
     )
 }
 

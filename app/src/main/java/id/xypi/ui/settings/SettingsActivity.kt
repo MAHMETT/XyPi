@@ -22,6 +22,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import id.xypi.data.AppListLogic
+import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.limit.LimitService
@@ -50,7 +51,7 @@ class SettingsActivity : ComponentActivity() {
                 DisposableEffect(appRepository) {
                     onDispose { appRepository.close() }
                 }
-                val apps by appRepository.apps.collectAsState()
+                val loadState by appRepository.loadState.collectAsState()
 
                 var usageGranted by remember { mutableStateOf(hasUsageAccessPermission()) }
                 var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
@@ -76,12 +77,13 @@ class SettingsActivity : ComponentActivity() {
                     ActivityResultContracts.RequestPermission(),
                 ) { refresh() }
 
+                val appsForUi = (loadState as? AppLoadState.Loaded)?.apps ?: emptyList()
                 val hiddenKeys = settings.hiddenKeys
-                val visibleApps = remember(apps, hiddenKeys) {
-                    AppListLogic.visibleApps(apps, hiddenKeys)
+                val visibleApps = remember(appsForUi, hiddenKeys) {
+                    AppListLogic.visibleApps(appsForUi, hiddenKeys)
                 }
-                val hiddenApps = remember(apps, hiddenKeys) {
-                    apps.filter { it.identityKey() in hiddenKeys }
+                val hiddenApps = remember(appsForUi, hiddenKeys) {
+                    appsForUi.filter { it.identityKey() in hiddenKeys }
                 }
 
                 SettingsScreen(
@@ -148,6 +150,8 @@ class SettingsActivity : ComponentActivity() {
                             preferences.setShowSearchBar(!settings.showSearchBar)
                         }
                     },
+                    loadState = loadState,
+                    onRetryLoadApps = { appRepository.retryLoad() },
                 )
             }
             }
