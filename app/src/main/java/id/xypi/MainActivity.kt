@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
+import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.ui.drawer.AlphabetRailSide
@@ -48,7 +49,7 @@ class MainActivity : ComponentActivity() {
                 DisposableEffect(appRepository) {
                     onDispose { appRepository.close() }
                 }
-                val apps by appRepository.apps.collectAsState()
+                val loadState by appRepository.loadState.collectAsState()
 
                 val preferences = remember { AppPreferencesRepository(context) }
                 DisposableEffect(preferences) {
@@ -64,10 +65,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val customLabels = settings.customLabels
-                val visibleApps = remember(apps, settings) {
-                    AppListLogic.visibleApps(apps, settings.hiddenKeys)
+                val appsForUi = (loadState as? AppLoadState.Loaded)?.apps ?: emptyList()
+                val visibleApps = remember(appsForUi, settings) {
+                    AppListLogic.visibleApps(appsForUi, settings.hiddenKeys)
                 }
-                val favorites = remember(apps, settings) {
+                val favorites = remember(appsForUi, settings) {
                     settings.favoriteKeys
                         .mapNotNull { key -> visibleApps.find { it.identityKey() == key } }
                         .take(7)
@@ -100,6 +102,8 @@ class MainActivity : ComponentActivity() {
                         apps = visibleApps,
                         favorites = favorites,
                         customLabels = customLabels,
+                        loadState = loadState,
+                        onRetryLoadApps = { appRepository.retryLoad() },
                         onAppClick = { openEntry(it) },
                         onAppLongPress = { menuEntry = it },
                         onOpenSettings = {

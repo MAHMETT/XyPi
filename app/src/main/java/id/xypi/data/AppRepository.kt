@@ -28,9 +28,6 @@ class AppRepository(
     private val launcherApps: LauncherApps = appContext.getSystemService(LauncherApps::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
-    val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
-
     private val _loadState = MutableStateFlow<AppLoadState>(AppLoadState.Loading)
     val loadState: StateFlow<AppLoadState> = _loadState.asStateFlow()
 
@@ -77,7 +74,7 @@ class AppRepository(
     fun refreshAsync() {
         scope.launch {
             try {
-                _apps.value = loadApps()
+                loadApps()
             } catch (e: Exception) {
                 Log.d("XypiApps", "Gagal memuat daftar aplikasi: $e")
                 _loadState.value = AppLoadState.Failed

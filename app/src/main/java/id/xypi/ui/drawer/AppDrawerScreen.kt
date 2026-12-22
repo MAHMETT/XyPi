@@ -1,28 +1,21 @@
 package id.xypi.ui.drawer
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -48,18 +41,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.xypi.R
 import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
+import id.xypi.data.AppLoadState
+import id.xypi.ui.components.StateMessage
+import id.xypi.ui.components.TextRow
+import id.xypi.ui.components.XypiScaffold
+import id.xypi.ui.theme.Sizes
+import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -80,6 +77,8 @@ fun AppDrawerScreen(
     favorites: List<AppEntry>,
     customLabels: Map<String, String>,
     showSearchBar: Boolean,
+    loadState: AppLoadState,
+    onRetryLoadApps: () -> Unit,
     onAppClick: (AppEntry) -> Unit,
     onAppLongPress: (AppEntry) -> Unit,
     onOpenSettings: () -> Unit,
@@ -129,12 +128,9 @@ fun AppDrawerScreen(
             AppListLogic.filterApps(sorted, effectiveQuery, customLabels)
         }
     }
-    val listStartPadding = if (railSide == AlphabetRailSide.Left) 80.dp else 32.dp
-    val listEndPadding = if (railSide == AlphabetRailSide.Right) 80.dp else 32.dp
-    val container = modifier
-        .fillMaxSize()
-        .background(MaterialTheme.colorScheme.background)
-        .windowInsetsPadding(WindowInsets.safeDrawing)
+    val listStartPadding = if (railSide == AlphabetRailSide.Left) Sizes.railGutter else Sizes.pageMargin
+    val listEndPadding = if (railSide == AlphabetRailSide.Right) Sizes.railGutter else Sizes.pageMargin
+    val longPressMenuLabel = stringResource(R.string.common_long_press_app_menu)
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -144,7 +140,13 @@ fun AppDrawerScreen(
         derivedStateOf { itemSections.getOrNull(listState.firstVisibleItemIndex) }
     }
 
-    Column(modifier = container) {
+    XypiScaffold(
+        scrollable = false,
+        horizontalMargin = 0.dp,
+        topMargin = 0.dp,
+        bottomMargin = 0.dp,
+        modifier = modifier,
+    ) {
         if (showSearchBar) {
             DrawerSearchBar(
                 query = query,
@@ -156,115 +158,139 @@ fun AppDrawerScreen(
                 .fillMaxWidth()
                 .weight(1f),
         ) {
-            when {
-                apps.isEmpty() -> {
-                    Text(
-                        text = stringResource(R.string.drawer_empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(32.dp),
-                    )
-                }
+            when (loadState) {
+                AppLoadState.Loading -> StateMessage(
+                    text = stringResource(R.string.common_loading_apps),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(Sizes.pageMargin),
+                )
 
-                searching -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = listStartPadding,
-                            end = listEndPadding,
-                            bottom = 96.dp,
-                        ),
-                    ) {
-                        items(searchResults) { entry ->
-                            AppRow(
-                                label = AppListLogic.displayLabel(entry, customLabels),
-                                onClick = { onAppClick(entry) },
-                                onLongClick = { onAppLongPress(entry) },
-                            )
-                        }
+                AppLoadState.Failed -> StateMessage(
+                    text = stringResource(R.string.common_load_failed_apps),
+                    actionLabel = stringResource(R.string.common_retry),
+                    onAction = onRetryLoadApps,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(Sizes.pageMargin),
+                )
+
+                is AppLoadState.Loaded -> when {
+                    apps.isEmpty() -> {
+                        Text(
+                            text = stringResource(R.string.drawer_empty),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(Sizes.pageMargin),
+                        )
                     }
-                }
 
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        // Ruang bawah menghindari baris terakhir tertutup pill.
-                        contentPadding = PaddingValues(
-                            start = listStartPadding,
-                            end = listEndPadding,
-                            bottom = 96.dp,
-                        ),
-                    ) {
-                        sections.forEach { section ->
-                            item(key = "section-${section.key}") {
-                                Text(
-                                    text = if (section.key == FAVORITES_SECTION_KEY) {
-                                        stringResource(R.string.drawer_favorites_title)
-                                    } else {
-                                        section.key
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 16.dp),
-                                )
-                            }
-                            items(
-                                items = section.entries,
-                                key = { entry -> section.key + "_" + entry.identityKey() },
-                            ) { entry ->
-                                AppRow(
+                    searching -> {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = listStartPadding,
+                                end = listEndPadding,
+                                bottom = Sizes.drawerListBottom,
+                            ),
+                        ) {
+                            items(searchResults, key = { it.identityKey() }) { entry ->
+                                TextRow(
                                     label = AppListLogic.displayLabel(entry, customLabels),
+                                    labelStyle = MaterialTheme.typography.headlineSmall,
+                                    labelMaxLines = 1,
                                     onClick = { onAppClick(entry) },
+                                    onLongClickLabel = longPressMenuLabel,
                                     onLongClick = { onAppLongPress(entry) },
                                 )
                             }
                         }
                     }
-                    if (railLetters.isNotEmpty()) {
-                        AlphabetRail(
-                            letters = railLetters,
-                            activeLetter = activeLetter,
-                            onLetterSelected = { letter ->
-                                val target = sections.firstOrNull { it.key == letter }
-                                if (target != null) {
-                                    railScrollJob?.cancel()
-                                    railScrollJob = scope.launch {
-                                        listState.scrollToItem(target.startIndex)
-                                    }
+
+                    else -> {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            // Ruang bawah menghindari baris terakhir tertutup pill.
+                            contentPadding = PaddingValues(
+                                start = listStartPadding,
+                                end = listEndPadding,
+                                bottom = Sizes.drawerListBottom,
+                            ),
+                        ) {
+                            sections.forEach { section ->
+                                item(key = "section-${section.key}") {
+                                    Text(
+                                        text = if (section.key == FAVORITES_SECTION_KEY) {
+                                            stringResource(R.string.drawer_favorites_title)
+                                        } else {
+                                            section.key
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = Space.sm),
+                                    )
                                 }
-                            },
-                            onDragEnded = { letter ->
-                                val target = sections.firstOrNull { it.key == letter }
-                                if (target != null) {
-                                    railScrollJob?.cancel()
-                                    val job = scope.launch(start = CoroutineStart.LAZY) {
-                                        try {
-                                            listState.animateScrollToItem(target.startIndex)
-                                        } finally {
-                                            if (railScrollJob === coroutineContext[Job]) {
-                                                programmaticScroll = false
-                                            }
+                                items(
+                                    items = section.entries,
+                                    key = { entry -> section.key + "_" + entry.identityKey() },
+                                ) { entry ->
+                                    TextRow(
+                                        label = AppListLogic.displayLabel(entry, customLabels),
+                                        labelStyle = MaterialTheme.typography.headlineSmall,
+                                        labelMaxLines = 1,
+                                        onClick = { onAppClick(entry) },
+                                        onLongClickLabel = longPressMenuLabel,
+                                        onLongClick = { onAppLongPress(entry) },
+                                    )
+                                }
+                            }
+                        }
+                        if (railLetters.isNotEmpty()) {
+                            AlphabetRail(
+                                letters = railLetters,
+                                activeLetter = activeLetter,
+                                onLetterSelected = { letter ->
+                                    val target = sections.firstOrNull { it.key == letter }
+                                    if (target != null) {
+                                        railScrollJob?.cancel()
+                                        railScrollJob = scope.launch {
+                                            listState.scrollToItem(target.startIndex)
                                         }
                                     }
-                                    railScrollJob = job
-                                    programmaticScroll = true
-                                    job.start()
-                                }
-                            },
-                            side = railSide,
-                            isActive = programmaticScroll,
-                            modifier = Modifier
-                                .align(
-                                    if (railSide == AlphabetRailSide.Right) {
-                                        Alignment.CenterEnd
-                                    } else {
-                                        Alignment.CenterStart
-                                    },
-                                )
-                                .width(48.dp),
-                        )
+                                },
+                                onDragEnded = { letter ->
+                                    val target = sections.firstOrNull { it.key == letter }
+                                    if (target != null) {
+                                        railScrollJob?.cancel()
+                                        val job = scope.launch(start = CoroutineStart.LAZY) {
+                                            try {
+                                                listState.animateScrollToItem(target.startIndex)
+                                            } finally {
+                                                if (railScrollJob === coroutineContext[Job]) {
+                                                    programmaticScroll = false
+                                                }
+                                            }
+                                        }
+                                        railScrollJob = job
+                                        programmaticScroll = true
+                                        job.start()
+                                    }
+                                },
+                                side = railSide,
+                                isActive = programmaticScroll,
+                                modifier = Modifier
+                                    .align(
+                                        if (railSide == AlphabetRailSide.Right) {
+                                            Alignment.CenterEnd
+                                        } else {
+                                            Alignment.CenterStart
+                                        },
+                                    )
+                                    .width(48.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -273,7 +299,7 @@ fun AppDrawerScreen(
                 onOpenSettings = onOpenSettings,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 16.dp),
+                    .padding(end = Space.sm, bottom = Space.sm),
             )
         }
     }
@@ -288,7 +314,7 @@ private fun DrawerSearchBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 32.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
+            .padding(start = Space.lg, top = Space.sm, end = Space.sm, bottom = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicTextField(
@@ -301,7 +327,7 @@ private fun DrawerSearchBar(
             cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
             modifier = Modifier
                 .weight(1f)
-                .defaultMinSize(minHeight = 48.dp)
+                .defaultMinSize(minHeight = Sizes.touch)
                 .focusRequester(focusRequester),
             decorationBox = { innerTextField ->
                 Column(verticalArrangement = Arrangement.Center) {
@@ -315,7 +341,7 @@ private fun DrawerSearchBar(
                         }
                         innerTextField()
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Space.xs))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -327,7 +353,7 @@ private fun DrawerSearchBar(
         )
         IconButton(
             onClick = { focusRequester.requestFocus() },
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(Sizes.touch),
         ) {
             Icon(
                 imageVector = Icons.Filled.Search,
@@ -406,41 +432,6 @@ private fun PillButton(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun AppRow(
-    label: String,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-            .background(if (pressed) MaterialTheme.colorScheme.outline else Color.Transparent)
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .padding(vertical = 8.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
 private fun previewApp(label: String) = AppEntry(
     label = label,
     packageName = "com.example.${label.lowercase().filter { it.isLetterOrDigit() }}",
@@ -473,11 +464,32 @@ private fun AppDrawerPreviewContent() {
         favorites = PreviewFavorites,
         customLabels = PreviewCustomLabels,
         showSearchBar = true,
+        loadState = AppLoadState.Loaded(PreviewApps),
+        onRetryLoadApps = {},
         onAppClick = {},
         onAppLongPress = {},
         onOpenSettings = {},
         onOpenStats = {},
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AppDrawerPreviewFailed() {
+    XypiTheme(darkTheme = false) {
+        AppDrawerScreen(
+            apps = emptyList(),
+            favorites = emptyList(),
+            customLabels = emptyMap(),
+            showSearchBar = true,
+            loadState = AppLoadState.Failed,
+            onRetryLoadApps = {},
+            onAppClick = {},
+            onAppLongPress = {},
+            onOpenSettings = {},
+            onOpenStats = {},
+        )
+    }
 }
 
 @Preview(showBackground = true)
