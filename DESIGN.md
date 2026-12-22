@@ -40,18 +40,18 @@ Angka jam dan hitung mundur memakai tabular figures. Semua ukuran `sp`.
 Margin samping 32 dp · kelipatan 8 dp · target sentuh minimal 48 dp.
 
 ```
-Home                     Semua aplikasi
-┌──────────────────┐     ┌──────────────────┐
-│                  │     │ C              A │
-│ 09.41            │     │ Calculator     B │
-│ Selasa, 22 Des   │     │ Camera       ( C)│
-│                  │     │ Chrome         D │
-│                  │     │                E │
-│ WhatsApp         │     │ D              G │
-│ Kamera           │     │ Drive          I │
-│ Catatan          │     │                K │
-│ Peta             │     │ E              M │
-└──────────────────┘     └──────────────────┘
+Semua aplikasi adalah tampilan utama (tidak ada Home terpisah)
+┌──────────────────┐
+│ Favorit          │  ★ (paling atas di rel huruf)
+│ WhatsApp         │
+│ Kamera           │  A
+│                  │  B
+│ C              ( C)│
+│ Calculator       │  D
+│ Camera           │  E
+│ Chrome           │  G
+└──────────────────┘
+Pengaturan: ikon saja melayang di pojok kanan bawah.
 
 Jeda (modal sesi)        Waktu habis
 ┌──────────────────┐     ┌──────────────────┐

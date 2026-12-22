@@ -5,11 +5,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -18,8 +15,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,7 +29,6 @@ import id.xypi.data.DailyUsageRepository
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.drawer.AppDrawerScreen
 import id.xypi.ui.home.AppContextMenuSheet
-import id.xypi.ui.home.HomeScreen
 import id.xypi.ui.home.RenameDialog
 import id.xypi.ui.pause.BlockOverlayActivity
 import id.xypi.ui.pause.PauseActivity
@@ -74,16 +70,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val customLabels = settings.customLabels
-                val favorites = remember(apps, settings) {
-                    settings.favoriteKeys
-                        .mapNotNull { key -> apps.find { it.identityKey() == key } }
-                        .take(AppPreferencesRepository.MAX_FAVORITES)
-                }
                 val visibleApps = remember(apps, settings) {
                     AppListLogic.visibleApps(apps, settings.hiddenKeys)
                 }
+                val favorites = remember(apps, settings) {
+                    settings.favoriteKeys
+                        .mapNotNull { key -> visibleApps.find { it.identityKey() == key } }
+                        .take(7)
+                }
                 val scope = rememberCoroutineScope()
-                var showDrawer by remember { mutableStateOf(false) }
                 var menuEntry by remember { mutableStateOf<AppEntry?>(null) }
                 var renameEntry by remember { mutableStateOf<AppEntry?>(null) }
 
@@ -125,36 +120,22 @@ class MainActivity : ComponentActivity() {
 
                 XypiFontScaleProvider(settings.fontSize) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Box(Modifier.fillMaxSize()) {
-                    if (showDrawer) {
-                        BackHandler { showDrawer = false }
-                        AppDrawerScreen(
-                            apps = visibleApps,
-                            customLabels = customLabels,
-                            onAppClick = { openEntry(it) },
-                            onAppLongPress = { menuEntry = it },
-                            modifier = Modifier.fillMaxSize(),
-                            railSide = if (settings.railSide == "left") {
-                                AlphabetRailSide.Left
-                            } else {
-                                AlphabetRailSide.Right
-                            },
-                        )
-                    } else {
-                    Column(Modifier.fillMaxSize()) {
-                        HomeScreen(
-                            favorites = favorites,
-                            customLabels = customLabels,
-                            onFavoriteClick = { openEntry(it) },
-                            onFavoriteLongPress = { menuEntry = it },
-                            onSwipeUp = { showDrawer = true },
-                            onOpenSettings = {
-                                context.startActivity(Intent(context, SettingsActivity::class.java))
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    }
+                    AppDrawerScreen(
+                        apps = visibleApps,
+                        favorites = favorites,
+                        customLabels = customLabels,
+                        onAppClick = { openEntry(it) },
+                        onAppLongPress = { menuEntry = it },
+                        onOpenSettings = {
+                            context.startActivity(Intent(context, SettingsActivity::class.java))
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        railSide = if (settings.railSide == "left") {
+                            AlphabetRailSide.Left
+                        } else {
+                            AlphabetRailSide.Right
+                        },
+                    )
                     menuEntry?.let { entry ->
                         val isFavorite = entry.identityKey() in settings.favoriteKeys
                         AppContextMenuSheet(
@@ -205,7 +186,6 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { renameEntry = null },
                             modifier = Modifier,
                         )
-                    }
                     }
                 }
                 }

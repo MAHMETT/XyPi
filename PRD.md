@@ -28,9 +28,10 @@ Mahasiswa sering membuka HP tanpa tujuan, lalu tertahan di video pendek atau med
 
 ## 5. Kebutuhan P0
 
-### F1. Home dan daftar aplikasi
-- [ ] Home: jam, tanggal, maksimal 7 favorit (teks).
-- [ ] Geser ke atas membuka semua aplikasi, urut abjad.
+### F1. Daftar aplikasi utama (direvisi 22 Des 2026, keputusan pemilik)
+- [ ] Tidak ada Home screen terpisah (jam/tanggal dihapus). Tampilan utama langsung daftar semua aplikasi, urut abjad.
+- [ ] Maksimal 7 aplikasi favorit tampil sebagai grup "Favorit" paling atas (sekaligus tetap muncul di posisi alfabetisnya), dan grup itu juga menjadi entri paling atas di rel huruf.
+- [ ] Pengaturan dapat dibuka dari tombol ikon melayang di pojok kanan bawah daftar.
 - [ ] Aplikasi baru atau terhapus langsung tercermin.
 - [ ] Aplikasi profil kerja ikut tampil.
 - [ ] Tekan lama: favorit, ganti nama, sembunyikan, tandai pengganggu, info aplikasi.
