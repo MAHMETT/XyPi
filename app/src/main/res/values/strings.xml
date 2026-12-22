@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">xypi</string>
     <string name="home_favorites_empty">Tekan lama aplikasi untuk menambah favorit.</string>
+    <string name="drawer_empty">Tidak ada aplikasi.</string>
     <string name="status_active">Aktif</string>
     <string name="status_inactive">Mati</string>
     <string name="t1_title">Uji T1 — batas waktu</string>

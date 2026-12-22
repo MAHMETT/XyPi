@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import id.xypi.data.AppRepository
 import id.xypi.limit.LimitTestService
 import id.xypi.ui.home.HomeScreen
 import id.xypi.ui.settings.TestControlScreen
@@ -41,6 +43,12 @@ class MainActivity : ComponentActivity() {
             XypiTheme {
                 val context = LocalContext.current
                 val lifecycleOwner = LocalLifecycleOwner.current
+
+                val appRepository = remember { AppRepository(context).also { it.start() } }
+                DisposableEffect(appRepository) {
+                    onDispose { appRepository.close() }
+                }
+                val apps by appRepository.apps.collectAsState()
 
                 var usageGranted by remember { mutableStateOf(hasUsageAccess()) }
                 var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
