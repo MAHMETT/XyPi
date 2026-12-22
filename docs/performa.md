@@ -4,12 +4,25 @@ Perilaku dan tampilan tidak berubah di tahap ini. Perubahan kode hanya infra
 pengukuran: modul `:macrobenchmark`, `<profileable>` di manifest, dan build
 type `benchmark` (seperti rilis, tanda tangan debug) agar benchmark bisa jalan.
 
-## Status perangkat: belum ada pengukuran di HP
+## Status perangkat: baseline terukur di HP asli (22 Des 2026)
 
-`adb devices` kosong dan paket emulator belum terinstall di mesin ini.
-Angka cold start, frame P50/P90/P99, PSS, dan CPU **belum terukur** — tabel
-di bawah hanya berisi yang benar-benar diukur di host. Jangan pakai angka
-HP sebelum benchmark dijalankan di perangkat fisik (lihat perintah di bawah).
+Perangkat: Redmi 9 (lancelot), Android 13 (API 33), layar 1080×2340 @60 Hz —
+sesuai kelas "menengah-bawah" di PRD §8. Anggaran frame = 16,7 ms.
+
+**Macrobenchmark library tidak bisa dipakai di perangkat ini**, dua alasan
+terbukti dari run sungguhan (logcat test tersimpan di `macrobenchmark/build/`):
+
+1. `traced_probes` crash (SIGTRAP saat inferensi field ftrace f2fs) sehingga
+   trace Perfetto kosong dan semua metrik library gagal terbaca
+   ("Unable to read any metrics").
+2. API 33 (< 34): reset jeda-iterasi library memasang ulang APK dan menghapus
+   data (onboarding hilang) serta mencopot aplikasi setelah run gagal.
+
+Pengganti: harness `tools/perf_measure.py` (adb langsung, metode sama
+sebelum/sesudah). Cold start TTID = `am start -W` TotalTime; waktu-sampai-
+daftar = timestamp logcat `Start proc` → `XypiPerf: list-loaded`; frame =
+ringkasan `gfxinfo` (persentil + histogram); PSS = `dumpsys meminfo`;
+CPU = sampel `top` dan delta `/proc/<pid>/stat`.
 
 ## Terukur di host (22 Des 2026)
 
@@ -26,15 +39,33 @@ Hasil: `BUILD SUCCESSFUL`, lint lolos, 80/80 unit test lolos.
 Catatan: APK naik dari 1.629.554 byte di `docs/rilis.md` (T9) karena commit
 sesudahnya (logo, redesign). Target PRD < 5 MB tetap terpenuhi jauh.
 
-## Target awal: penilaian awal (belum terverifikasi di perangkat)
+## Baseline perangkat (sebelum perbaikan, 22 Des 2026)
+
+| Metrik | Hasil terukur | Target PRD | Status |
+|---|---|---|---|
+| Cold start TTID (median, n=15) | **712 ms** (P90 837 ms) | < 500 ms | Belum terpenuhi |
+| Proses → daftar tampil (median, n=10) | **±615 ms** | — (bagian dari cold start) | — |
+| Frame scroll drawer (108 frame) | P50 14 ms, P90 25 ms, P99 32 ms; 41 frame > 16,7 ms | P99 < 16,7 ms | Belum terpenuhi |
+| Frame seret rel huruf (274 frame) | P50 19 ms, P90 46 ms, P99 77 ms; 143 > 16,7 ms, 76 > 33 ms | P99 < 16,7 ms | Jauh belum terpenuhi |
+| PSS diam | **78.697 KB** (76,9 MiB / 80,6 MB) | < 80 MB | Batas (tergantung satuan) |
+| CPU diam, layanan mati | ~0,0–2,4% sampel top, rata-rata 0,8% | ≈ 0% | Mendekati |
+| CPU diam, layanan aktif layar menyala | ~0,2–0,6% | ≈ 0% | Kecil; polling 2 dtk murah di CPU |
+| CPU layanan aktif layar mati 90 dtk | +0,20 dtk CPU total (≈0,2%) | tanpa kerja UI/PM | Kecil karena tidak ada wakelock; tetap dibuang percuma tiap episode wake |
+| APK rilis | 1.728.810 byte | < 5 MB | **Terpenuhi** |
+
+Catatan jujur: run TTID pertama setelah install adalah 1.837 ms (keadaan
+dexopt awal); angka di atas adalah keadaan stabil setelah beberapa run.
+`"0 aplikasi"` pengganggu terpasang saat baseline layanan diambil.
+
+## Target awal: revisi yang diusulkan
 
 | Target | Penilaian |
 |---|---|
-| Cold start < 500 ms | Belum terukur. Definisi perlu dibelah dua: first frame vs daftar aplikasi tampil. `StartupTimingMetric` mengukur first frame — frame pertama saat ini teks "Memuat…" karena daftar menunggu query `LauncherApps` tanpa cache. Perbaikan cache (TAHAP 2) justru menargetkan waktu-sampai-daftar; metrik first-frame saja tidak menangkapnya. Usul: tambah pemanggilan `reportFullyDrawn()` satu baris setelah daftar tampil (perlu persetujuan, menyentuh kode app) atau ukur waktu-sampai-daftar dari trace Perfetto. |
-| Frame P99 < anggaran refresh | Belum terukur. Anggaran = interval refresh (16,7 ms @60 Hz, 11,1 ms @90 Hz, 8,3 ms @120 Hz). `FrameTimingMetric` Macrobenchmark melaporkan durasi per frame; P99 dihitung dari JSON hasilnya. |
-| PSS diam < 80 MB | Belum terukur, dan Macrobenchmark 1.5.0 tidak menyediakan PSS total (`MemoryUsageMetric.Mode.Last` hanya RSS/heap/GPU). Ukur lewat `adb shell dumpsys meminfo id.xypi` kolom TOTAL PSS setelah diam 10 detik. Target dipertahankan dulu sampai angka awal ada. |
-| CPU ≈ 0% saat diam | Belum terukur. Tersangka utama statis: `LimitService` (lihat bottleneck #1). UI sendiri tidak punya polling terus-menerus. |
-| APK < 5 MB | **Terpenuhi** (1,65 MiB terukur; font subset tidak sepadan: kedua font ≈ 9% APK). |
+| Cold start < 500 ms | Dipertahankan, diukur sebagai TTID (`am start -W`). Baseline 712 ms. Waktu-sampai-daftar (±615 ms dari proses mulai) dilaporkan terpisah dan harus ikut membaik oleh cache — TTID saja tidak menangkap cache karena frame pertama masih "Memuat…". `reportFullyDrawn()` sudah ditambahkan sebagai instrumen TTFD untuk perangkat yang Perfetto-nya bekerja. |
+| Frame P99 < anggaran refresh | Dipertahankan (16,7 ms @60 Hz di perangkat ini). Baseline scroll P99 32 ms dan rel 77 ms menunjukkan ruang perbaikan nyata. |
+| PSS diam < 80 MB | Dipertahankan dengan satuan MiB (78.697 KB = 76,9 MiB). Baseline sudah di bawahnya; perbaikan PSS bukan fokus utama kecuali regresi. |
+| CPU ≈ 0% saat diam | Dipertahankan. Baseline layanan aktif sudah kecil (≤0,6% layar menyala) karena tidak ada wakelock; alasan C1 tetap menghapus IPC percuma dan file log tanpa rotasi, bukan penghemat CPU dramatis. |
+| APK < 5 MB | **Terpenuhi** (1,65 MiB; font subset tidak sepadan: kedua font ≈ 9% APK). |
 
 ## 5 hambatan terbesar (audit statis; magnitudo = estimasi, bukan pengukuran)
 
@@ -79,30 +110,23 @@ Sudah baik, jangan disentuh: tidak ada pemuatan ikon aplikasi di mana pun
 sudah debounce 120 ms; teks rel diukur sekali (`AlphabetRail.kt:143-152`);
 statistik hanya dimuat saat halaman dibuka.
 
-## Menjalankan benchmark di HP asli (setelah perangkat terhubung)
+## Cara mengulang pengukuran
 
-Prasyarat: HP fisik (library menolak emulator), USB debugging aktif,
-onboarding selesai (`onboarding_completed=true`, jangan clear data sesudahnya),
-disarankan Android 14+ agar data tidak ter-reset antar-iterasi, baterai > 20%.
+Harness adb (metode baseline, dipakai juga untuk sesudah perbaikan):
 
 ```bash
-./gradlew :macrobenchmark:connectedBenchmarkAndroidTest
-# satu benchmark:
-./gradlew :macrobenchmark:connectedBenchmarkAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=id.xypi.benchmark.StartupBenchmark#coldStart
-./gradlew :macrobenchmark:connectedBenchmarkAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=id.xypi.benchmark.ScrollBenchmark#scrollDrawer
-./gradlew :macrobenchmark:connectedBenchmarkAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=id.xypi.benchmark.RailDragBenchmark#dragAlphabetRail
+python3 tools/perf_measure.py --label sesudah --out /tmp/hasil.json --with-list-timing
+python3 tools/perf_measure.py --label x --only scroll,rail   # hanya frame
 ```
 
-Catatan: benchmark dibatasi ke build type `benchmark` di modul
-macrobenchmark (match ke build type `benchmark` pada `:app`, fallback release).
+Modul `:macrobenchmark` tetap disiapkan dan terkompilasi
+(`connectedBenchmarkAndroidTest`) untuk perangkat yang Perfetto-nya sehat
+dan Android 14+; di perangkat ini library gagal karena `traced_probes`
+crash + reset data API 33 (bukti di atas), jadi bukan sumber angka.
 
-CPU/baterai layanan: bandingkan `adb shell dumpsys batterystats --reset`,
-biarkan layar mati 10 menit dengan layanan aktif, lalu
-`adb shell dumpsys batterystats id.xypi`. PSS:
-`adb shell dumpsys meminfo id.xypi` (TOTAL PSS setelah diam 10 detik).
+CPU layanan: delta `/proc/<pid>/stat` (utime+stime) selama layar menyala
+idle dan layar mati 90 detik, layanan diaktifkan dari Pengaturan →
+"Izin & layanan". PSS: TOTAL PSS `dumpsys meminfo` setelah diam 10 detik.
 
 ## Rencana TAHAP 2 (satu masalah per commit, setelah persetujuan)
 

@@ -26,7 +26,8 @@ class StartupBenchmark {
         ),
         startupMode = StartupMode.COLD,
         iterations = 10,
-        setupBlock = { pressHome() },
+        // killProcess (bukan pressHome): syarat COLD adalah proses target mati total sebelum iterasi.
+        setupBlock = { killProcess() },
     ) {
         startActivityAndWait(launchIntent())
     }

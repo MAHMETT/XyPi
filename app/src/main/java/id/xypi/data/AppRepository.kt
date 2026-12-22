@@ -113,6 +113,8 @@ class AppRepository(
             is AppLoadState.Loaded -> reduced.copy(apps = sorted)
             else -> reduced
         }
+        // Penanda pengukuran performa (logcat): kapan daftar pertama kali siap tampil.
+        Log.d("XypiPerf", "list-loaded elapsed=${android.os.SystemClock.elapsedRealtime()} apps=${sorted.size}")
         sorted
     }
 
