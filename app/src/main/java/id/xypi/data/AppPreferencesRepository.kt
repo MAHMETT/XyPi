@@ -3,6 +3,7 @@ package id.xypi.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 
 data class UserAppSettings(
@@ -28,6 +30,8 @@ data class UserAppSettings(
     val customLabels: Map<String, String> = emptyMap(),
     val pauseDurationSeconds: Int = 5,
     val limits: Map<String, Int> = emptyMap(),
+    val onboardingCompleted: Boolean = false,
+    val railSide: String = "right",
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_app_settings")
@@ -42,8 +46,14 @@ class AppPreferencesRepository(context: Context) {
     private val customLabelsKey = stringPreferencesKey("custom_labels")
     private val pauseDurationSecondsKey = intPreferencesKey("pause_duration_seconds")
     private val appLimitsKey = stringPreferencesKey("app_limits")
+    private val onboardingCompletedKey = booleanPreferencesKey("onboarding_completed")
+    private val railSideKey = stringPreferencesKey("rail_side")
+
+    private val settingsLoaded = MutableStateFlow(false)
+    val isSettingsLoaded: StateFlow<Boolean> = settingsLoaded
 
     val settings: StateFlow<UserAppSettings> = appContext.dataStore.data
+        .onEach { settingsLoaded.value = true }
         .catch { e ->
             if (e is IOException) emit(emptyPreferences()) else throw e
         }
@@ -59,6 +69,8 @@ class AppPreferencesRepository(context: Context) {
             this[pauseDurationSecondsKey] ?: 5,
         ),
         limits = UserAppSettingsLogic.decodeLimitMap(this[appLimitsKey].orEmpty()),
+        onboardingCompleted = this[onboardingCompletedKey] ?: false,
+        railSide = UserAppSettingsLogic.normalizedRailSide(this[railSideKey].orEmpty()),
     )
 
     fun close() {
@@ -122,6 +134,30 @@ class AppPreferencesRepository(context: Context) {
                 limits[packageName] = minutes.coerceIn(1, 1440)
             }
             prefs[appLimitsKey] = UserAppSettingsLogic.encodeLimitMap(limits)
+        }
+    }
+
+    suspend fun setOnboardingCompleted(value: Boolean) {
+        appContext.dataStore.edit { prefs ->
+            prefs[onboardingCompletedKey] = value
+        }
+    }
+
+    suspend fun setRailSide(side: String) {
+        appContext.dataStore.edit { prefs ->
+            prefs[railSideKey] = UserAppSettingsLogic.normalizedRailSide(side)
+        }
+    }
+
+    suspend fun replaceFavorites(keys: List<String>) {
+        appContext.dataStore.edit { prefs ->
+            prefs[favoriteKeysKey] = UserAppSettingsLogic.normalizedFavoriteKeys(keys).joinToString("\n")
+        }
+    }
+
+    suspend fun replaceDisturbing(keys: Set<String>) {
+        appContext.dataStore.edit { prefs ->
+            prefs[disturbingKeysKey] = keys
         }
     }
 

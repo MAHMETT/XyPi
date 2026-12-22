@@ -22,6 +22,12 @@ object UserAppSettingsLogic {
             settings.copy(hiddenKeys = settings.hiddenKeys - key)
         }
 
+    fun normalizedRailSide(raw: String): String =
+        if (raw == "left") "left" else "right"
+
+    fun normalizedFavoriteKeys(keys: List<String>): List<String> =
+        keys.distinct().take(7)
+
     fun sanitizedLabel(raw: String): String =
         raw.replace(Regex("[\\t\\n\\r]"), " ").trim()
 

@@ -1,25 +1,20 @@
 package id.xypi
 
-import android.app.AppOpsManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.Process
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,22 +23,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
-import id.xypi.limit.LimitService
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.drawer.AppDrawerScreen
 import id.xypi.ui.home.AppContextMenuSheet
 import id.xypi.ui.home.HomeScreen
 import id.xypi.ui.home.RenameDialog
 import id.xypi.ui.pause.PauseActivity
-import id.xypi.ui.settings.TestControlScreen
+import id.xypi.ui.settings.OnboardingActivity
+import id.xypi.ui.settings.SettingsActivity
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
 
@@ -54,43 +45,25 @@ class MainActivity : ComponentActivity() {
         setContent {
             XypiTheme {
                 val context = LocalContext.current
-                val lifecycleOwner = LocalLifecycleOwner.current
-
                 val appRepository = remember { AppRepository(context).also { it.start() } }
                 DisposableEffect(appRepository) {
                     onDispose { appRepository.close() }
                 }
                 val apps by appRepository.apps.collectAsState()
 
-                var usageGranted by remember { mutableStateOf(hasUsageAccess()) }
-                var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
-                var notificationsGranted by remember { mutableStateOf(hasNotificationPermission()) }
-                var serviceRunning by remember { mutableStateOf(LimitService.isRunning) }
-
-                fun refresh() {
-                    usageGranted = hasUsageAccess()
-                    overlayGranted = Settings.canDrawOverlays(context)
-                    notificationsGranted = hasNotificationPermission()
-                    serviceRunning = LimitService.isRunning
-                }
-
-                DisposableEffect(lifecycleOwner) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) refresh()
-                    }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-                }
-
-                val notificationLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestPermission(),
-                ) { refresh() }
-
                 val preferences = remember { AppPreferencesRepository(context) }
                 DisposableEffect(preferences) {
                     onDispose { preferences.close() }
                 }
                 val settings by preferences.settings.collectAsState()
+                val settingsLoaded by preferences.isSettingsLoaded.collectAsState()
+                var onboardingLaunched by remember { mutableStateOf(false) }
+                LaunchedEffect(settingsLoaded, settings.onboardingCompleted) {
+                    if (settingsLoaded && !settings.onboardingCompleted && !onboardingLaunched) {
+                        onboardingLaunched = true
+                        context.startActivity(Intent(context, OnboardingActivity::class.java))
+                    }
+                }
                 val customLabels = settings.customLabels
                 val favorites = remember(apps, settings) {
                     settings.favoriteKeys
@@ -132,7 +105,11 @@ class MainActivity : ComponentActivity() {
                             onAppClick = { openEntry(it) },
                             onAppLongPress = { menuEntry = it },
                             modifier = Modifier.fillMaxSize(),
-                            railSide = AlphabetRailSide.Right,
+                            railSide = if (settings.railSide == "left") {
+                                AlphabetRailSide.Left
+                            } else {
+                                AlphabetRailSide.Right
+                            },
                         )
                     } else {
                     Column(Modifier.fillMaxSize()) {
@@ -142,57 +119,10 @@ class MainActivity : ComponentActivity() {
                             onFavoriteClick = { openEntry(it) },
                             onFavoriteLongPress = { menuEntry = it },
                             onSwipeUp = { showDrawer = true },
+                            onOpenSettings = {
+                                context.startActivity(Intent(context, SettingsActivity::class.java))
+                            },
                             modifier = Modifier.weight(1f),
-                        )
-                        TestControlScreen(
-                            usageGranted = usageGranted,
-                            overlayGranted = overlayGranted,
-                            notificationsGranted = notificationsGranted,
-                            serviceRunning = serviceRunning,
-                            onUsagePermissionClick = {
-                                val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-                                try {
-                                    startActivity(intent)
-                                } catch (e: Exception) {
-                                    startActivity(Intent(Settings.ACTION_SETTINGS))
-                                }
-                            },
-                            onOverlayPermissionClick = {
-                                val intent = Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:$packageName"),
-                                )
-                                try {
-                                    startActivity(intent)
-                                } catch (e: Exception) {
-                                    startActivity(Intent(Settings.ACTION_SETTINGS))
-                                }
-                            },
-                            onNotificationsPermissionClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            },
-                            onToggleServiceClick = {
-                                if (serviceRunning) {
-                                    LimitService.appendLog(context, "TOGGLE_STOP")
-                                    stopService(Intent(context, LimitService::class.java))
-                                    serviceRunning = false
-                                } else {
-                                    LimitService.appendLog(context, "TOGGLE_START")
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                        !notificationsGranted
-                                    ) {
-                                        notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                    ContextCompat.startForegroundService(
-                                        context,
-                                        Intent(context, LimitService::class.java),
-                                    )
-                                    serviceRunning = true
-                                }
-                            },
-                            modifier = Modifier,
                         )
                     }
                     }
@@ -251,23 +181,5 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    private fun hasUsageAccess(): Boolean {
-        val appOps = getSystemService(AppOpsManager::class.java) ?: return false
-        val uid = Process.myUid()
-        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, packageName)
-        } else {
-            @Suppress("DEPRECATION")
-            appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, packageName)
-        }
-        return mode == AppOpsManager.MODE_ALLOWED
-    }
-
-    private fun hasNotificationPermission(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-        return checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
     }
 }

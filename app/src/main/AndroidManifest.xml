@@ -46,6 +46,18 @@
             android:label="@string/app_name"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
+        <activity
+            android:name=".ui.settings.OnboardingActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <activity
+            android:name=".ui.settings.SettingsActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
         <service
             android:name=".limit.LimitService"
             android:exported="false"

@@ -93,6 +93,22 @@ class AppPreferencesLogicTest {
     }
 
     @Test
+    fun normalizedRailSideOnlyAcceptsExactLeft() {
+        assertEquals("left", UserAppSettingsLogic.normalizedRailSide("left"))
+        assertEquals("right", UserAppSettingsLogic.normalizedRailSide("right"))
+        assertEquals("right", UserAppSettingsLogic.normalizedRailSide("LEFT"))
+        assertEquals("right", UserAppSettingsLogic.normalizedRailSide(""))
+    }
+
+    @Test
+    fun normalizedFavoriteKeysDedupesKeepsOrderTruncatesAtSeven() {
+        assertEquals(emptyList<String>(), UserAppSettingsLogic.normalizedFavoriteKeys(emptyList()))
+        assertEquals(listOf("a", "b"), UserAppSettingsLogic.normalizedFavoriteKeys(listOf("a", "b", "a")))
+        val eight = (1..8).map { "k$it" } + "k1"
+        assertEquals((1..7).map { "k$it" }, UserAppSettingsLogic.normalizedFavoriteKeys(eight))
+    }
+
+    @Test
     fun decodeLimitMapIgnoresBrokenAndInvalidLines() {
         val encoded = "rusak\ntanpa-tab\ncom.a\t30\ncom.b\tbukan-angka\ncom.c\t0\ncom.d\t-5\ncom.e\t1441\n\t10\ncom.f\t60"
         assertEquals(

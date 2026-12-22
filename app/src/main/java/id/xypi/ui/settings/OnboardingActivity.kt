@@ -1,0 +1,194 @@
+package id.xypi.ui.settings
+
+import android.app.AppOpsManager
+import android.app.role.RoleManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Process
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import id.xypi.data.AppListLogic
+import id.xypi.data.AppPreferencesRepository
+import id.xypi.data.AppRepository
+import id.xypi.ui.theme.XypiTheme
+import kotlinx.coroutines.launch
+
+class OnboardingActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            XypiTheme {
+                val context = LocalContext.current
+                val lifecycleOwner = LocalLifecycleOwner.current
+
+                val appRepository = remember { AppRepository(context).also { it.start() } }
+                DisposableEffect(appRepository) {
+                    onDispose { appRepository.close() }
+                }
+                val apps by appRepository.apps.collectAsState()
+
+                val preferences = remember { AppPreferencesRepository(context) }
+                DisposableEffect(preferences) {
+                    onDispose { preferences.close() }
+                }
+                val settings by preferences.settings.collectAsState()
+
+                var isDefaultLauncher by remember { mutableStateOf(checkDefaultLauncher()) }
+                var usageGranted by remember { mutableStateOf(hasUsageAccessPermission()) }
+                var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+                var notificationsGranted by remember { mutableStateOf(hasNotificationPermission()) }
+
+                fun refresh() {
+                    isDefaultLauncher = checkDefaultLauncher()
+                    usageGranted = hasUsageAccessPermission()
+                    overlayGranted = Settings.canDrawOverlays(context)
+                    notificationsGranted = hasNotificationPermission()
+                }
+
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) refresh()
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+
+                val notificationLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission(),
+                ) { refresh() }
+                val defaultLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.StartActivityForResult(),
+                ) { refresh() }
+
+                fun requestDefault() {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val roleManager = getSystemService(RoleManager::class.java)
+                        if (roleManager != null &&
+                            roleManager.isRoleAvailable(RoleManager.ROLE_HOME)
+                        ) {
+                            try {
+                                defaultLauncher.launch(
+                                    roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME),
+                                )
+                                return
+                            } catch (e: Exception) {
+                                // Jatuh ke layar pengaturan Home bawaan.
+                            }
+                        }
+                    }
+                    try {
+                        startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                    } catch (e: Exception) {
+                        openFallbackSettings()
+                    }
+                }
+
+                val visibleApps = remember(apps, settings.hiddenKeys) {
+                    AppListLogic.visibleApps(apps, settings.hiddenKeys)
+                }
+
+                OnboardingScreen(
+                    apps = visibleApps,
+                    customLabels = settings.customLabels,
+                    isDefaultLauncher = isDefaultLauncher,
+                    usageGranted = usageGranted,
+                    overlayGranted = overlayGranted,
+                    notificationsGranted = notificationsGranted,
+                    onRequestDefaultLauncher = { requestDefault() },
+                    onUsagePermissionClick = { openUsageAccessSettings() },
+                    onOverlayPermissionClick = { openOverlaySettings() },
+                    onNotificationsPermissionClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
+                    onFinish = { favoriteKeys, disturbingKeys ->
+                        lifecycleScope.launch {
+                            preferences.replaceFavorites(favoriteKeys)
+                            preferences.replaceDisturbing(disturbingKeys)
+                            preferences.setOnboardingCompleted(true)
+                            finish()
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    private fun checkDefaultLauncher(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = getSystemService(RoleManager::class.java) ?: return false
+            return roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+        }
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved = packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        return resolved?.activityInfo?.packageName == packageName
+    }
+}
+
+internal fun Context.hasUsageAccessPermission(): Boolean {
+    val appOps = getSystemService(AppOpsManager::class.java) ?: return false
+    val uid = Process.myUid()
+    val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, packageName)
+    } else {
+        @Suppress("DEPRECATION")
+        appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, packageName)
+    }
+    return mode == AppOpsManager.MODE_ALLOWED
+}
+
+internal fun Context.hasNotificationPermission(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+    return checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+}
+
+internal fun Context.openUsageAccessSettings() {
+    try {
+        startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+    } catch (e: Exception) {
+        openFallbackSettings()
+    }
+}
+
+internal fun Context.openOverlaySettings() {
+    try {
+        startActivity(
+            Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName"),
+            ),
+        )
+    } catch (e: Exception) {
+        openFallbackSettings()
+    }
+}
+
+internal fun Context.openFallbackSettings() {
+    try {
+        startActivity(Intent(Settings.ACTION_SETTINGS))
+    } catch (e: Exception) {
+        // Tidak ada layar pengaturan yang bisa dibuka.
+    }
+}
