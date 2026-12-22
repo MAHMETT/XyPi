@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<font-family xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font
+        android:font="@font/atkinson_hyperlegible_next"
+        android:fontWeight="300"
+        android:fontStyle="normal"
+        app:fontVariationSettings="'wght' 300" />
+    <font
+        android:font="@font/atkinson_hyperlegible_next"
+        android:fontWeight="400"
+        android:fontStyle="normal"
+        app:fontVariationSettings="'wght' 400" />
+    <font
+        android:font="@font/atkinson_hyperlegible_next"
+        android:fontWeight="600"
+        android:fontStyle="normal"
+        app:fontVariationSettings="'wght' 600" />
+</font-family>

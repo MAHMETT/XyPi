@@ -1,0 +1,86 @@
+# PRD: Launcher Teks Anti-Brainrot (nama sementara: "xypi")
+
+Status: draf v0.1 · Platform: Android · Target awal: mahasiswa (asumsi)
+
+## 1. Masalah
+Mahasiswa sering membuka HP tanpa tujuan, lalu tertahan di video pendek atau media sosial. Grid ikon berwarna dan badge mengundang ketukan refleks. Ini masih hipotesis dan perlu diuji lewat wawancara.
+
+## 2. Tujuan
+1. Mengurangi pembukaan aplikasi pengganggu secara impulsif.
+2. Membuka aplikasi yang dibutuhkan dalam maksimal 2 gerakan.
+3. Terasa instan dan ringan.
+4. Data tidak pernah keluar dari HP.
+
+## 3. Bukan tujuan (v1)
+| Tidak dikerjakan | Alasan |
+|---|---|
+| Blokir Reels/Shorts di dalam aplikasi | Butuh AccessibilityService, berisiko di review Play |
+| iOS | Tidak mengizinkan launcher pengganti |
+| Akun, sinkronisasi, backend | Bertentangan dengan ringan dan privat |
+| Widget, tema warna, ikon | Di luar arah produk |
+| Pembayaran / Pro | Setelah retensi terbukti |
+
+## 4. User story
+- Sebagai mahasiswa, saya ingin melihat hanya aplikasi penting di layar utama agar tidak tergoda.
+- Saya ingin melompat ke aplikasi lewat huruf di samping dengan satu jempol.
+- Saya ingin dijeda sebelum membuka aplikasi pengganggu agar sempat berpikir.
+- Saya ingin batas harian per aplikasi agar tidak kebablasan.
+
+## 5. Kebutuhan P0
+
+### F1. Home dan daftar aplikasi
+- [ ] Home: jam, tanggal, maksimal 7 favorit (teks).
+- [ ] Geser ke atas membuka semua aplikasi, urut abjad.
+- [ ] Aplikasi baru atau terhapus langsung tercermin.
+- [ ] Aplikasi profil kerja ikut tampil.
+- [ ] Tekan lama: favorit, ganti nama, sembunyikan, tandai pengganggu, info aplikasi.
+
+### F2. Scroll huruf
+- [ ] Rel huruf di kanan (opsi kiri), hanya huruf yang punya aplikasi.
+- [ ] Menyeret jari melompatkan daftar, dengan getar ringan per huruf.
+- [ ] Nama diawali angka atau simbol masuk `#`.
+- [ ] Bisa dipakai dengan TalkBack.
+
+### F3. Jeda sadar
+- [ ] Membuka aplikasi bertanda "pengganggu" menampilkan hitung mundur 5 detik (bisa 5/10/20).
+- [ ] "Tidak jadi" selalu tersedia; "Buka" aktif setelah hitungan selesai.
+
+### F4. Batas waktu harian
+- [ ] Batas per aplikasi: 15/30/60 menit atau kustom; reset tengah malam waktu lokal.
+- [ ] Saat habis (termasuk ketika sedang dipakai), muncul layar blokir dalam ≤ 5 detik.
+- [ ] Juga berlaku jika dibuka lewat notifikasi atau Recents.
+- [ ] "Tambah 5 menit" maksimal 1 kali per aplikasi per hari.
+- [ ] Jika izin dicabut atau layanan dimatikan sistem, pengguna diberi tahu dengan jelas.
+- [ ] Telepon, kontak darurat, Pengaturan, dan launcher ini tidak bisa diblokir.
+
+### F5. Onboarding
+- [ ] Jadikan launcher default, pilih favorit, pilih pengganggu.
+- [ ] Izin diminta hanya saat F4 pertama kali dipakai, disertai alasannya.
+- [ ] Launcher tetap berfungsi jika izin ditolak.
+
+### F6. Tampilan
+- [ ] Monokrom terang, gelap, dan ikut sistem. Lihat `DESIGN.md`.
+
+## 6. P1 / P2
+- P1: jadwal fokus, statistik harian, pencarian, ukuran teks, cadangan lokal.
+- P2: mode ketat, Pro sekali bayar, bahasa Inggris.
+
+## 7. Teknis
+- Kotlin, Jetpack Compose, DataStore, Room. `minSdk 26`, `targetSdk 36`.
+- Daftar aplikasi: `LauncherApps`; deklarasi `<queries>` MAIN/LAUNCHER, tanpa `QUERY_ALL_PACKAGES`.
+- Batas waktu: `UsageStatsManager` (Usage Access), overlay (`SYSTEM_ALERT_WINDOW`), foreground service tipe `specialUse` yang perlu dijelaskan saat review Play.
+- Tanpa izin `INTERNET`.
+
+## 8. Metrik
+| Metrik | Target (hipotesis) | Cara ukur |
+|---|---|---|
+| Cold start | < 500 ms di HP kelas menengah-bawah | Macrobenchmark |
+| Ukuran APK rilis | < 5 MB | Build output |
+| Scroll | Tanpa jank terlihat | Macrobenchmark |
+| Masih default di hari ke-14 | ≥ 40% dari 10–20 penguji | Tanya langsung |
+| Jeda berakhir "Tidak jadi" | ≥ 25% | Penghitung lokal, dibagikan sukarela |
+
+## 9. Pertanyaan terbuka
+- **Menghambat:** apakah overlay + service cukup andal di Xiaomi, Oppo, dan Vivo? (uji T1)
+- Apakah 5 detik terasa membantu atau mengganggu? (uji pengguna)
+- Nama final aplikasi?
