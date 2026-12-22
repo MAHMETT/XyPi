@@ -37,6 +37,7 @@ import id.xypi.data.AppListLogic
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.limit.LimitTestService
+import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.drawer.AppDrawerScreen
 import id.xypi.ui.home.AppContextMenuSheet
 import id.xypi.ui.home.HomeScreen
@@ -113,6 +114,7 @@ class MainActivity : ComponentActivity() {
                             onAppClick = { appRepository.launchApp(it) },
                             onAppLongPress = { menuEntry = it },
                             modifier = Modifier.fillMaxSize(),
+                            railSide = AlphabetRailSide.Right,
                         )
                     } else {
                     Column(Modifier.fillMaxSize()) {
