@@ -6,8 +6,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -17,6 +19,7 @@ import android.os.Process
 import android.telecom.TelecomManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import id.xypi.MainActivity
 import id.xypi.R
 import id.xypi.data.AppPreferencesRepository
@@ -31,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -48,6 +52,14 @@ class LimitService : Service() {
     private var sessions: Map<String, Long> = emptyMap()
 
     private var defaultDialerPackage: String? = null
+
+    // Token bangun dari ACTION_SCREEN_ON; loop tidur di sini saat layar mati (tanpa polling).
+    private val screenWake = Channel<Unit>(Channel.CONFLATED)
+    private val screenOnReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            screenWake.trySend(Unit)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -82,6 +94,13 @@ class LimitService : Service() {
 
         appendLog(this, "SERVICE_STARTED pid=${Process.myPid()}")
 
+        ContextCompat.registerReceiver(
+            this,
+            screenOnReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_ON),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+
         scope.launch {
             preferencesRepository.settings.collect { settings = it }
         }
@@ -100,6 +119,24 @@ class LimitService : Service() {
                 pollCount++
                 val now = System.currentTimeMillis()
 
+                // Layar mati: jangan polling sama sekali; tidur sampai ACTION_SCREEN_ON.
+                val interactive = getSystemService(PowerManager::class.java).isInteractive
+                if (!interactive) {
+                    if (!screenOff) {
+                        appendLog(this@LimitService, "SCREEN_OFF")
+                        screenOff = true
+                    }
+                    shownSessionForPackage = null
+                    lastForeground = null
+                    while (screenWake.tryReceive().isSuccess) {
+                        // Buang token lama agar tidak langsung bangun di suspend berikutnya.
+                    }
+                    screenWake.receive()
+                    screenOff = false
+                    continue
+                }
+                screenOff = false
+
                 if (!hasUsageAccess()) {
                     if (permissionMissing != true) {
                         appendLog(this@LimitService, "USAGE_PERMISSION_MISSING")
@@ -117,21 +154,8 @@ class LimitService : Service() {
                     notify(R.string.limit_notification_text)
                 }
 
-                val interactive = getSystemService(PowerManager::class.java).isInteractive
-                if (!interactive) {
-                    if (!screenOff) {
-                        appendLog(this@LimitService, "SCREEN_OFF")
-                        screenOff = true
-                    }
-                    shownSessionForPackage = null
-                    lastForeground = null
-                    heartbeat(pollCount, null, true)
-                    delay(POLL_MS)
-                    continue
-                }
-                screenOff = false
-
-                val current = readForeground(now)
+                // Tanpa aplikasi pengganggu terpasang tidak ada yang perlu dipantau.
+                val current = if (settings.disturbingKeys.isEmpty()) null else readForeground(now)
                 if (current != lastForeground) {
                     appendLog(this@LimitService, "FOREGROUND ${current ?: "null"}")
                     shownSessionForPackage = null
@@ -202,6 +226,7 @@ class LimitService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        unregisterReceiver(screenOnReceiver)
         scope.cancel()
         preferencesRepository.close()
         sessionRepository.close()
