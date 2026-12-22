@@ -6,33 +6,23 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +47,13 @@ import id.xypi.data.DayTotal
 import id.xypi.data.UsageRange
 import id.xypi.data.UsageStatsLogic
 import id.xypi.data.UsageStatsSummary
+import id.xypi.ui.components.BackHeader
+import id.xypi.ui.components.NoteText
+import id.xypi.ui.components.SectionTitle
+import id.xypi.ui.components.StateMessage
+import id.xypi.ui.components.XypiScaffold
+import id.xypi.ui.theme.Sizes
+import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
 import java.time.LocalDate
 
@@ -84,87 +81,41 @@ fun StatsScreen(
     onRangeSelected: (UsageRange) -> Unit,
     onUsagePermissionClick: () -> Unit,
     onBack: () -> Unit,
+    loadFailed: Boolean = false,
+    onRetryLoad: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState())
-            .padding(start = 32.dp, top = 32.dp, end = 32.dp, bottom = 32.dp),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.size(48.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.limit_back),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            Text(
-                text = stringResource(R.string.stats_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
-        Spacer(Modifier.height(16.dp))
+    XypiScaffold(modifier = modifier) {
+        BackHeader(
+            title = stringResource(R.string.stats_title),
+            onBack = onBack,
+        )
+        Spacer(Modifier.height(Space.sm))
 
         when {
-            !hasUsagePermission -> {
-                Text(
-                    text = stringResource(R.string.stats_no_permission_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-                TextButton(
-                    onClick = onUsagePermissionClick,
-                    contentPadding = PaddingValues(0.dp),
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onBackground,
-                    ),
-                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.stats_open_usage_settings),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-            }
+            !hasUsagePermission -> StateMessage(
+                text = stringResource(R.string.stats_no_permission_body),
+                actionLabel = stringResource(R.string.stats_open_usage_settings),
+                onAction = onUsagePermissionClick,
+            )
 
-            loading -> {
-                Text(
-                    text = stringResource(R.string.stats_loading),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            loading -> StateMessage(text = stringResource(R.string.stats_loading))
 
-            summary == null -> {
-                Text(
-                    text = stringResource(R.string.stats_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            loadFailed && summary == null -> StateMessage(
+                text = stringResource(R.string.stats_error),
+                actionLabel = stringResource(R.string.common_retry),
+                onAction = onRetryLoad,
+            )
 
-            else -> {
-                StatsContent(
-                    summary = summary,
-                    range = range,
-                    disturbingPercent = disturbingPercent,
-                    onRangeSelected = onRangeSelected,
-                )
-            }
+            summary == null || (summary.totalSeconds == 0L && summary.topApps.isEmpty()) ->
+                StateMessage(text = stringResource(R.string.stats_empty))
+
+            else -> StatsContent(
+                summary = summary,
+                range = range,
+                disturbingPercent = disturbingPercent,
+                onRangeSelected = onRangeSelected,
+            )
         }
     }
 }
@@ -185,27 +136,19 @@ private fun StatsContent(
         range = range,
         onRangeSelected = onRangeSelected,
     )
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(Space.md))
 
-    Text(
-        text = stringResource(R.string.stats_total_label),
-        style = MaterialTheme.typography.bodyLarge,
-        color = onSurfaceVariant,
-    )
+    NoteText(text = stringResource(R.string.stats_total_label))
     Spacer(Modifier.height(4.dp))
     Text(
         text = UsageStatsLogic.formatDuration(summary.totalSeconds),
         style = MaterialTheme.typography.titleLarge,
         color = onBackground,
     )
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(Space.lg))
 
-    Text(
-        text = stringResource(R.string.stats_trend_title),
-        style = MaterialTheme.typography.titleLarge,
-        color = onBackground,
-    )
-    Spacer(Modifier.height(16.dp))
+    SectionTitle(text = stringResource(R.string.stats_trend_title))
+    Spacer(Modifier.height(Space.sm))
     val maxDay = summary.dailyTotalsLast7.maxOfOrNull { it.totalSeconds } ?: 0L
     val lastDayIndex = summary.dailyTotalsLast7.lastIndex
     Row(modifier = Modifier.fillMaxWidth()) {
@@ -230,7 +173,7 @@ private fun StatsContent(
                             ),
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Space.xs))
                 Text(
                     text = day.date.dayOfMonth.toString(),
                     style = MaterialTheme.typography.labelSmall,
@@ -239,14 +182,10 @@ private fun StatsContent(
             }
         }
     }
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(Space.lg))
 
-    Text(
-        text = stringResource(R.string.stats_top_apps_title),
-        style = MaterialTheme.typography.titleLarge,
-        color = onBackground,
-    )
-    Spacer(Modifier.height(16.dp))
+    SectionTitle(text = stringResource(R.string.stats_top_apps_title))
+    Spacer(Modifier.height(Space.sm))
     val othersLabel = stringResource(R.string.stats_others)
     val segments = buildList {
         summary.topApps.forEachIndexed { index, app ->
@@ -265,7 +204,7 @@ private fun StatsContent(
     if (segments.isNotEmpty()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             UsageDonut(
@@ -279,14 +218,10 @@ private fun StatsContent(
             }
         }
     }
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(Space.lg))
 
-    Text(
-        text = stringResource(R.string.stats_disturbing_title),
-        style = MaterialTheme.typography.titleLarge,
-        color = onBackground,
-    )
-    Spacer(Modifier.height(16.dp))
+    SectionTitle(text = stringResource(R.string.stats_disturbing_title))
+    Spacer(Modifier.height(Space.sm))
     val otherSeconds = (summary.totalSeconds - summary.disturbingSeconds).coerceAtLeast(0L)
     DisturbingGauge(
         percent = disturbingPercent,
@@ -295,8 +230,8 @@ private fun StatsContent(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+            .padding(top = Space.sm),
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         StatsLegend(
             color = onBackground,
@@ -335,18 +270,14 @@ private fun RangeSelector(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
+                .defaultMinSize(minHeight = Sizes.touch)
                 .clickable(role = Role.Button) { expanded = true }
-                .padding(vertical = 8.dp),
+                .padding(vertical = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.stats_range_label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = onSurfaceVariant,
-                )
+                NoteText(text = stringResource(R.string.stats_range_label))
                 Text(
                     text = stringResource(rangeLabelRes(range)),
                     style = MaterialTheme.typography.titleLarge,
@@ -390,7 +321,7 @@ private fun RangeSelector(
                         expanded = false
                         onRangeSelected(option)
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = Sizes.touch),
                 )
             }
         }
@@ -434,7 +365,7 @@ private fun AppUsageRow(segment: StatsSegment) {
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
         Box(
             modifier = Modifier
@@ -450,12 +381,7 @@ private fun AppUsageRow(segment: StatsSegment) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            text = UsageStatsLogic.formatDuration(segment.seconds),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        NoteText(text = UsageStatsLogic.formatDuration(segment.seconds))
     }
 }
 
@@ -508,11 +434,7 @@ private fun DisturbingGauge(
                 style = MaterialTheme.typography.headlineSmall,
                 color = onBackground,
             )
-            Text(
-                text = stringResource(R.string.stats_disturbing_label),
-                style = MaterialTheme.typography.bodyMedium,
-                color = onSurfaceVariant,
-            )
+            NoteText(text = stringResource(R.string.stats_disturbing_label))
         }
     }
 }
@@ -527,7 +449,7 @@ private fun StatsLegend(
     Column(modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
             Box(
                 modifier = Modifier
@@ -535,11 +457,7 @@ private fun StatsLegend(
                     .clip(CircleShape)
                     .background(color),
             )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            NoteText(text = label)
         }
         Text(
             text = UsageStatsLogic.formatDuration(seconds),
@@ -576,14 +494,15 @@ private val PreviewSummary = UsageStatsSummary(
 private fun StatsPreviewContent(
     darkTheme: Boolean,
     hasUsagePermission: Boolean = true,
+    loadFailed: Boolean = false,
 ) {
     XypiTheme(darkTheme = darkTheme) {
         StatsScreen(
             hasUsagePermission = hasUsagePermission,
             loading = false,
-            summary = if (hasUsagePermission) PreviewSummary else null,
+            summary = if (hasUsagePermission && !loadFailed) PreviewSummary else null,
             range = UsageRange.Last24Hours,
-            disturbingPercent = if (hasUsagePermission) {
+            disturbingPercent = if (hasUsagePermission && !loadFailed) {
                 UsageStatsLogic.disturbingPercent(
                     PreviewSummary.disturbingSeconds,
                     PreviewSummary.totalSeconds,
@@ -594,6 +513,8 @@ private fun StatsPreviewContent(
             onRangeSelected = {},
             onUsagePermissionClick = {},
             onBack = {},
+            loadFailed = loadFailed,
+            onRetryLoad = {},
         )
     }
 }
@@ -620,4 +541,10 @@ private fun StatsPreviewLargeFont() {
 @Composable
 private fun StatsPreviewNoPermission() {
     StatsPreviewContent(darkTheme = false, hasUsagePermission = false)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun StatsPreviewLoadFailed() {
+    StatsPreviewContent(darkTheme = false, loadFailed = true)
 }

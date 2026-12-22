@@ -1,6 +1,7 @@
 package id.xypi.ui.stats
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -8,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +49,8 @@ class StatsActivity : ComponentActivity() {
                     var range by remember { mutableStateOf(UsageRange.Last24Hours) }
                     var summary by remember { mutableStateOf<UsageStatsSummary?>(null) }
                     var loading by remember { mutableStateOf(false) }
+                    var loadFailed by remember { mutableStateOf(false) }
+                    var reloadTick by remember { mutableIntStateOf(0) }
 
                     DisposableEffect(lifecycleOwner) {
                         val observer = LifecycleEventObserver { _, event ->
@@ -62,14 +66,21 @@ class StatsActivity : ComponentActivity() {
                         settings.disturbingKeys.map { it.substringBefore('/') }.toSet()
                     }
 
-                    LaunchedEffect(range, hasUsagePermission, disturbingPackages) {
+                    LaunchedEffect(range, hasUsagePermission, disturbingPackages, reloadTick) {
+                        loadFailed = false
                         if (!hasUsagePermission) {
                             summary = null
                             loading = false
                             return@LaunchedEffect
                         }
                         loading = true
-                        summary = statsRepository.loadSummary(range, disturbingPackages)
+                        summary = try {
+                            statsRepository.loadSummary(range, disturbingPackages)
+                        } catch (e: Exception) {
+                            Log.w("XypiStats", "loadSummary failed", e)
+                            loadFailed = true
+                            null
+                        }
                         loading = false
                     }
 
@@ -86,6 +97,8 @@ class StatsActivity : ComponentActivity() {
                         onRangeSelected = { range = it },
                         onUsagePermissionClick = { context.openUsageAccessSettings() },
                         onBack = { finish() },
+                        loadFailed = loadFailed,
+                        onRetryLoad = { reloadTick++ },
                     )
                 }
             }

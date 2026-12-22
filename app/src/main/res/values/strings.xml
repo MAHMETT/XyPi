@@ -119,4 +119,9 @@
     <string name="stats_range_last_24h">1 hari terakhir</string>
     <string name="stats_range_yesterday">Kemarin</string>
     <string name="stats_total_label">Total</string>
+    <string name="stats_error">Pemakaian gagal dimuat.</string>
+    <string name="common_retry">Coba lagi</string>
+    <string name="common_loading_apps">Memuat aplikasi...</string>
+    <string name="common_load_failed_apps">Daftar aplikasi gagal dimuat.</string>
+    <string name="drawer_search_no_results">Tidak ada aplikasi yang cocok.</string>
 </resources>
