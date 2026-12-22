@@ -31,6 +31,9 @@ class AppRepository(
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
 
+    private val _loadState = MutableStateFlow<AppLoadState>(AppLoadState.Loading)
+    val loadState: StateFlow<AppLoadState> = _loadState.asStateFlow()
+
     @Volatile
     private var usersByProfileKey: Map<String, UserHandle> = emptyMap()
 
@@ -77,8 +80,14 @@ class AppRepository(
                 _apps.value = loadApps()
             } catch (e: Exception) {
                 Log.d("XypiApps", "Gagal memuat daftar aplikasi: $e")
+                _loadState.value = AppLoadState.Failed
             }
         }
+    }
+
+    fun retryLoad() {
+        _loadState.value = AppLoadState.Loading
+        refreshAsync()
     }
 
     suspend fun loadApps(): List<AppEntry> = withContext(ioDispatcher) {
@@ -89,17 +98,25 @@ class AppRepository(
         }
         usersByProfileKey = users.associateBy { it.toString() }
 
-        val entries = mutableListOf<AppEntry>()
-        for (user in users) {
+        val results = users.map { user ->
             try {
-                for (info in launcherApps.getActivityList(null, user)) {
-                    entries += info.toEntry(user)
-                }
+                Result.success(
+                    launcherApps.getActivityList(null, user).map { it.toEntry(user) },
+                )
             } catch (e: Exception) {
                 Log.d("XypiApps", "Gagal memuat profil $user: $e")
+                Result.failure(e)
             }
         }
-        AppListLogic.sortedApps(entries)
+        val reduced = AppLoadLogic.reduce(results)
+        val sorted = AppListLogic.sortedApps(
+            (reduced as? AppLoadState.Loaded)?.apps.orEmpty(),
+        )
+        _loadState.value = when (reduced) {
+            is AppLoadState.Loaded -> reduced.copy(apps = sorted)
+            else -> reduced
+        }
+        sorted
     }
 
     private fun LauncherActivityInfo.toEntry(user: UserHandle): AppEntry {
