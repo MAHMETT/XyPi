@@ -45,6 +45,7 @@ fun TextRow(
     caption: String? = null,
     statusText: String? = null,
     statusActive: Boolean = false,
+    selected: Boolean = false,
     enabled: Boolean = true,
     onLongClickLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
@@ -68,7 +69,13 @@ fun TextRow(
                     }
                 }
             }
-            .background(if (pressed) MaterialTheme.colorScheme.outline else Color.Transparent)
+            .background(
+                when {
+                    selected -> MaterialTheme.colorScheme.inverseSurface
+                    pressed -> MaterialTheme.colorScheme.outline
+                    else -> Color.Transparent
+                },
+            )
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -84,17 +91,25 @@ fun TextRow(
                 Text(
                     text = label,
                     style = labelStyle,
-                    color = if (enabled) {
-                        MaterialTheme.colorScheme.onBackground
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    color = when {
+                        selected -> MaterialTheme.colorScheme.inverseOnSurface
+                        enabled -> MaterialTheme.colorScheme.onBackground
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     maxLines = labelMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (caption != null) {
                     Spacer(Modifier.height(Space.xs))
-                    NoteText(caption)
+                    if (selected) {
+                        Text(
+                            text = caption,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                        )
+                    } else {
+                        NoteText(caption)
+                    }
                 }
             }
             if (statusText != null) {
@@ -103,10 +118,10 @@ fun TextRow(
                     text = statusText,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (statusActive) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (statusActive) {
-                        MaterialTheme.colorScheme.onBackground
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    color = when {
+                        selected -> MaterialTheme.colorScheme.inverseOnSurface
+                        statusActive -> MaterialTheme.colorScheme.onBackground
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
             }
@@ -144,6 +159,14 @@ private fun TextRowPreviewContent(darkTheme: Boolean) {
                 caption = "Tekan lama untuk menu.",
                 onLongClickLabel = "Buka menu",
                 onLongClick = {},
+            )
+            TextRow(
+                label = "Kamera",
+                labelStyle = MaterialTheme.typography.headlineSmall,
+                onClick = {},
+                caption = "Caption di atas latar terpilih.",
+                statusText = "Terpilih",
+                selected = true,
             )
         }
     }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +19,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
+import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
 
 @Composable
@@ -45,6 +47,33 @@ fun TextAction(
 }
 
 @Composable
+fun PrimaryAction(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.defaultMinSize(minHeight = Sizes.primaryButton),
+        enabled = enabled,
+        shape = XypiShapes.pill,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.inverseSurface,
+            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            disabledContainerColor = MaterialTheme.colorScheme.outline,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+        contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.sm),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleLarge,
+        )
+    }
+}
+
+@Composable
 private fun TextActionPreviewContent(darkTheme: Boolean) {
     XypiTheme(darkTheme = darkTheme) {
         Column(
@@ -56,6 +85,15 @@ private fun TextActionPreviewContent(darkTheme: Boolean) {
             TextAction(label = "Simpan", onClick = {})
             Spacer(Modifier.height(Space.xs))
             TextAction(label = "Batal", onClick = {}, enabled = false)
+            Spacer(Modifier.height(Space.sm))
+            PrimaryAction(label = "Lanjut", onClick = {}, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(Space.xs))
+            PrimaryAction(
+                label = "Selesai",
+                onClick = {},
+                modifier = Modifier.fillMaxWidth(),
+                enabled = false,
+            )
         }
     }
 }
