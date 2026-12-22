@@ -1,6 +1,10 @@
 package id.xypi.data
 
 object UserAppSettingsLogic {
+    val PAUSE_DURATIONS = listOf(5, 10, 20)
+
+    fun normalizedPauseDuration(seconds: Int): Int =
+        if (seconds in PAUSE_DURATIONS) seconds else 5
     fun toggledFavorite(current: List<String>, key: String, max: Int = 7): List<String>? =
         when {
             key in current -> current - key

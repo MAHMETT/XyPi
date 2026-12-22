@@ -121,26 +121,28 @@ class AppRepository(
     }
 
     fun launchApp(entry: AppEntry) {
-        scope.launch {
-            try {
-                withContext(ioDispatcher) {
-                    val user = usersByProfileKey[entry.profileKey]
-                        ?: launcherApps.profiles.firstOrNull { it.toString() == entry.profileKey }
-                    if (user == null) {
-                        Log.d("XypiApps", "Profil tidak ditemukan untuk ${entry.packageName}")
-                        return@withContext
-                    }
-                    val info = launcherApps.getActivityList(entry.packageName, user)
-                        .firstOrNull { it.componentName.className == entry.className }
-                    if (info == null) {
-                        Log.d("XypiApps", "Aplikasi tidak ditemukan: ${entry.packageName}/${entry.className}")
-                        return@withContext
-                    }
-                    launcherApps.startMainActivity(info.componentName, user, null, null)
-                }
-            } catch (e: Exception) {
-                Log.d("XypiApps", "Gagal membuka ${entry.packageName}: $e")
+        scope.launch { launchAppAndWait(entry) }
+    }
+
+    suspend fun launchAppAndWait(entry: AppEntry): Boolean = try {
+        withContext(ioDispatcher) {
+            val user = usersByProfileKey[entry.profileKey]
+                ?: launcherApps.profiles.firstOrNull { it.toString() == entry.profileKey }
+            if (user == null) {
+                Log.d("XypiApps", "Profil tidak ditemukan untuk ${entry.packageName}")
+                return@withContext false
             }
+            val info = launcherApps.getActivityList(entry.packageName, user)
+                .firstOrNull { it.componentName.className == entry.className }
+            if (info == null) {
+                Log.d("XypiApps", "Aplikasi tidak ditemukan: ${entry.packageName}/${entry.className}")
+                return@withContext false
+            }
+            launcherApps.startMainActivity(info.componentName, user, null, null)
+            true
         }
+    } catch (e: Exception) {
+        Log.d("XypiApps", "Gagal membuka ${entry.packageName}: $e")
+        false
     }
 }

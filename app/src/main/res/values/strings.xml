@@ -34,4 +34,8 @@
     <string name="rename_cancel">Batal</string>
     <string name="rename_clear_hint">Kosongkan untuk memakai nama asli.</string>
     <string name="rail_slider_description">Rel huruf. Geser untuk melompat ke huruf.</string>
+    <string name="pause_title">Buka %1$s?</string>
+    <string name="pause_open">Buka</string>
+    <string name="pause_cancel">Tidak jadi</string>
+    <string name="pause_countdown_description">%1$d detik</string>
 </resources>

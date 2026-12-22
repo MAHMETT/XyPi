@@ -69,4 +69,19 @@ class AppPreferencesLogicTest {
             UserAppSettingsLogic.decodeCustomLabels("rusak\ntanpa-tab\nk\tLabel\nk2\t\n\tno-key"),
         )
     }
+
+    @Test
+    fun normalizedPauseDurationKeepsValidValues() {
+        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(5))
+        assertEquals(10, UserAppSettingsLogic.normalizedPauseDuration(10))
+        assertEquals(20, UserAppSettingsLogic.normalizedPauseDuration(20))
+    }
+
+    @Test
+    fun normalizedPauseDurationFallsBackToFive() {
+        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(7))
+        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(0))
+        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(-5))
+        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(60))
+    }
 }

@@ -42,6 +42,7 @@ import id.xypi.ui.drawer.AppDrawerScreen
 import id.xypi.ui.home.AppContextMenuSheet
 import id.xypi.ui.home.HomeScreen
 import id.xypi.ui.home.RenameDialog
+import id.xypi.ui.pause.PauseActivity
 import id.xypi.ui.settings.TestControlScreen
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
@@ -104,6 +105,23 @@ class MainActivity : ComponentActivity() {
                 var menuEntry by remember { mutableStateOf<AppEntry?>(null) }
                 var renameEntry by remember { mutableStateOf<AppEntry?>(null) }
 
+                fun openEntry(entry: AppEntry) {
+                    if (entry.identityKey() in settings.disturbingKeys) {
+                        val intent = Intent(context, PauseActivity::class.java).apply {
+                            putExtra(PauseActivity.EXTRA_PACKAGE_NAME, entry.packageName)
+                            putExtra(PauseActivity.EXTRA_CLASS_NAME, entry.className)
+                            putExtra(PauseActivity.EXTRA_PROFILE_KEY, entry.profileKey)
+                            putExtra(
+                                PauseActivity.EXTRA_APP_LABEL,
+                                AppListLogic.displayLabel(entry, customLabels),
+                            )
+                        }
+                        context.startActivity(intent)
+                    } else {
+                        appRepository.launchApp(entry)
+                    }
+                }
+
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Box(Modifier.fillMaxSize()) {
                     if (showDrawer) {
@@ -111,7 +129,7 @@ class MainActivity : ComponentActivity() {
                         AppDrawerScreen(
                             apps = visibleApps,
                             customLabels = customLabels,
-                            onAppClick = { appRepository.launchApp(it) },
+                            onAppClick = { openEntry(it) },
                             onAppLongPress = { menuEntry = it },
                             modifier = Modifier.fillMaxSize(),
                             railSide = AlphabetRailSide.Right,
@@ -121,7 +139,7 @@ class MainActivity : ComponentActivity() {
                         HomeScreen(
                             favorites = favorites,
                             customLabels = customLabels,
-                            onFavoriteClick = { appRepository.launchApp(it) },
+                            onFavoriteClick = { openEntry(it) },
                             onFavoriteLongPress = { menuEntry = it },
                             onSwipeUp = { showDrawer = true },
                             modifier = Modifier.weight(1f),

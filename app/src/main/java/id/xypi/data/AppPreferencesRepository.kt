@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -25,6 +26,7 @@ data class UserAppSettings(
     val hiddenKeys: Set<String> = emptySet(),
     val disturbingKeys: Set<String> = emptySet(),
     val customLabels: Map<String, String> = emptyMap(),
+    val pauseDurationSeconds: Int = 5,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_app_settings")
@@ -37,6 +39,7 @@ class AppPreferencesRepository(context: Context) {
     private val hiddenKeysKey = stringSetPreferencesKey("hidden_keys")
     private val disturbingKeysKey = stringSetPreferencesKey("disturbing_keys")
     private val customLabelsKey = stringPreferencesKey("custom_labels")
+    private val pauseDurationSecondsKey = intPreferencesKey("pause_duration_seconds")
 
     val settings: StateFlow<UserAppSettings> = appContext.dataStore.data
         .catch { e ->
@@ -50,6 +53,9 @@ class AppPreferencesRepository(context: Context) {
         hiddenKeys = this[hiddenKeysKey].orEmpty(),
         disturbingKeys = this[disturbingKeysKey].orEmpty(),
         customLabels = UserAppSettingsLogic.decodeCustomLabels(this[customLabelsKey].orEmpty()),
+        pauseDurationSeconds = UserAppSettingsLogic.normalizedPauseDuration(
+            this[pauseDurationSecondsKey] ?: 5,
+        ),
     )
 
     fun close() {
@@ -95,6 +101,12 @@ class AppPreferencesRepository(context: Context) {
             val clean = UserAppSettingsLogic.sanitizedLabel(rawLabel)
             if (clean.isEmpty()) labels.remove(key) else labels[key] = clean
             prefs[customLabelsKey] = UserAppSettingsLogic.encodeCustomLabels(labels)
+        }
+    }
+
+    suspend fun setPauseDurationSeconds(seconds: Int) {
+        appContext.dataStore.edit { prefs ->
+            prefs[pauseDurationSecondsKey] = UserAppSettingsLogic.normalizedPauseDuration(seconds)
         }
     }
 
