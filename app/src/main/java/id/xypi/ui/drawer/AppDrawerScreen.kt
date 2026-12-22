@@ -86,8 +86,9 @@ fun AppDrawerScreen(
     modifier: Modifier = Modifier,
     railSide: AlphabetRailSide = AlphabetRailSide.Right,
 ) {
+    // Daftar dari repository sudah terurut abjad; drawer tidak mengurut ulang.
     // Seksi dan kuncinya dari label tampilan agar hasil ganti nama ikut terkelompok benar.
-    val sorted = remember(apps) { AppListLogic.sortedApps(apps) }
+    val sorted = apps
     val sections = remember(sorted, favorites, customLabels) {
         val letterSections = sorted
             .groupBy { AppListLogic.sectionKey(AppListLogic.displayLabel(it, customLabels)) }
@@ -136,7 +137,7 @@ fun AppDrawerScreen(
     val scope = rememberCoroutineScope()
     var railScrollJob by remember { mutableStateOf<Job?>(null) }
     var programmaticScroll by remember { mutableStateOf(false) }
-    val activeLetter by remember(listState, itemSections) {
+    val activeLetterState = remember(listState, itemSections) {
         derivedStateOf { itemSections.getOrNull(listState.firstVisibleItemIndex) }
     }
 
@@ -195,7 +196,11 @@ fun AppDrawerScreen(
                                 bottom = Sizes.drawerListBottom,
                             ),
                         ) {
-                            items(searchResults, key = { it.identityKey() }) { entry ->
+                            items(
+                                searchResults,
+                                key = { it.identityKey() },
+                                contentType = { "app" },
+                            ) { entry ->
                                 TextRow(
                                     label = AppListLogic.displayLabel(entry, customLabels),
                                     labelStyle = MaterialTheme.typography.headlineSmall,
@@ -220,7 +225,10 @@ fun AppDrawerScreen(
                             ),
                         ) {
                             sections.forEach { section ->
-                                item(key = "section-${section.key}") {
+                                item(
+                                    key = "section-${section.key}",
+                                    contentType = "header",
+                                ) {
                                     Text(
                                         text = if (section.key == FAVORITES_SECTION_KEY) {
                                             stringResource(R.string.drawer_favorites_title)
@@ -235,6 +243,7 @@ fun AppDrawerScreen(
                                 items(
                                     items = section.entries,
                                     key = { entry -> section.key + "_" + entry.identityKey() },
+                                    contentType = { "app" },
                                 ) { entry ->
                                     TextRow(
                                         label = AppListLogic.displayLabel(entry, customLabels),
@@ -250,7 +259,7 @@ fun AppDrawerScreen(
                         if (railLetters.isNotEmpty()) {
                             AlphabetRail(
                                 letters = railLetters,
-                                activeLetter = activeLetter,
+                                activeLetter = { activeLetterState.value },
                                 onLetterSelected = { letter ->
                                     val target = sections.firstOrNull { it.key == letter }
                                     if (target != null) {
@@ -439,18 +448,19 @@ private fun previewApp(label: String) = AppEntry(
     profileKey = "personal",
 )
 
+// Urutan sudah terurut abjad seperti daftar dari repository.
 private val PreviewApps = listOf(
-    previewApp("whatsApp"),
     previewApp("3D Agile"),
     previewApp("Chrome"),
+    previewApp("Kalkulator"),
     previewApp("kamera"),
     previewApp("Peta"),
-    previewApp("Kalkulator"),
+    previewApp("whatsApp"),
 )
 
 private val PreviewFavorites = listOf(
     PreviewApps[4],
-    PreviewApps[0],
+    PreviewApps[5],
 )
 
 private val PreviewCustomLabels = mapOf(

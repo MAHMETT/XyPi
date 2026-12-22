@@ -1,6 +1,7 @@
 package id.xypi.ui.drawer
 
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,9 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +50,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.xypi.R
 import id.xypi.ui.theme.XypiTheme
+import kotlinx.coroutines.launch
 import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sign
@@ -71,7 +76,8 @@ internal fun railLetterIndexForOffset(offsetY: Float, totalHeight: Float, letter
 @Composable
 fun AlphabetRail(
     letters: List<String>,
-    activeLetter: String?,
+    // Lambda agar perubahan huruf aktif tidak me-recompose pemanggil (drawer); hanya rail yang membaca.
+    activeLetter: () -> String?,
     onLetterSelected: (String) -> Unit,
     onDragEnded: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -90,9 +96,11 @@ fun AlphabetRail(
     }
     // shortcut: skala animasi dibaca sekali per rail; perubahan pengaturan sistem terlihat setelah drawer dibuka ulang.
 
-    var dragY by remember { mutableStateOf<Float?>(null) }
+    // Posisi seret dibaca hanya di fase draw (Canvas) dan pointerInput:
+    // gerakan jari tidak lagi me-recompose komposisi rel.
+    val dragPos = remember { mutableFloatStateOf(-1f) }
     var dragIndex by remember { mutableStateOf<Int?>(null) }
-    val activeIndex = dragIndex ?: letters.indexOf(activeLetter)
+    val activeIndex = dragIndex ?: letters.indexOf(activeLetter())
     val activeLetterText = letters.getOrNull(activeIndex).orEmpty()
     val railActive = dragIndex != null || isActive
     val haptic = LocalHapticFeedback.current
@@ -113,22 +121,23 @@ fun AlphabetRail(
 
     val firstCenterYPx = rowHeightPx / 2f
     val lastCenterYPx = (letters.size - 1) * rowHeightPx + rowHeightPx / 2f
-    val dragValue = dragY
-    val targetCircleY = when {
-        dragValue != null -> dragValue.coerceIn(firstCenterYPx, lastCenterYPx)
-        activeIndex in letters.indices -> activeIndex * rowHeightPx + rowHeightPx / 2f
-        else -> firstCenterYPx
-    }
     val railAnimationSpec: AnimationSpec<Float> = if (animationsEnabled) {
         spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
     } else {
         snap()
     }
-    val animatedCircleY by animateFloatAsState(
-        targetValue = targetCircleY,
-        animationSpec = railAnimationSpec,
-        label = "railCircleY",
-    )
+    // Posisi Y lingkaran digerakkan imperatif (pointerInput / efek huruf aktif),
+    // dibaca hanya di draw — tidak ada state yang dibaca komposisi per event seret.
+    val circleYAnim = remember { Animatable(firstCenterYPx) }
+    val railScope = rememberCoroutineScope()
+    LaunchedEffect(activeIndex) {
+        if (dragPos.floatValue < 0f && activeIndex in letters.indices) {
+            circleYAnim.animateTo(
+                activeIndex * rowHeightPx + rowHeightPx / 2f,
+                railAnimationSpec,
+            )
+        }
+    }
     val animatedScale by animateFloatAsState(
         targetValue = if (railActive) RailActiveScale else 1f,
         animationSpec = railAnimationSpec,
@@ -186,7 +195,13 @@ fun AlphabetRail(
                     val offsetY = y - topPaddingPx
                     val index = railLetterIndexForOffset(offsetY, contentHeightPx, letters.size)
                     if (index < 0) return
-                    dragY = offsetY
+                    dragPos.floatValue = offsetY
+                    railScope.launch {
+                        circleYAnim.animateTo(
+                            offsetY.coerceIn(firstCenterYPx, lastCenterYPx),
+                            railAnimationSpec,
+                        )
+                    }
                     if (index == lastIndex) return
                     lastIndex = index
                     lastSelected = letters[index]
@@ -199,7 +214,7 @@ fun AlphabetRail(
                     lastSelected = null
                     lastIndex = -1
                     if (selected != null) latestOnDragEnded(selected)
-                    dragY = null
+                    dragPos.floatValue = -1f
                     dragIndex = null
                 }
                 detectDragGestures(
@@ -225,7 +240,7 @@ fun AlphabetRail(
             val centerX = size.width / 2f
             val contentTop = (size.height - contentHeightPx) / 2f
             val visualActiveIndex = if (railActive) activeIndex else -1
-            val drag = dragValue
+            val drag = dragPos.floatValue.takeIf { it >= 0f }
             letters.forEachIndexed { index, _ ->
                 if (index == visualActiveIndex) return@forEachIndexed
                 val centerRelY = index * rowHeightPx + rowHeightPx / 2f
@@ -253,7 +268,7 @@ fun AlphabetRail(
                 }
             }
             if (visualActiveIndex in letters.indices) {
-                val activeYContent = animatedCircleY
+                val activeYContent = circleYAnim.value
                 var activeBulgeX = 0f
                 if (drag != null && animationsEnabled) {
                     val delta = activeYContent - drag
@@ -299,7 +314,7 @@ private fun AlphabetRailPreviewContent(
         ) {
             AlphabetRail(
                 letters = listOf("A", "B", "C", "D", "E", "F", "G", "H", "I", "K", "M", "S"),
-                activeLetter = activeLetter,
+                activeLetter = { activeLetter },
                 onLetterSelected = {},
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
