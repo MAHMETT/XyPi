@@ -2,6 +2,7 @@ package id.xypi
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -57,6 +58,17 @@ class MainActivity : ComponentActivity() {
                 }
                 val settings by preferences.settings.collectAsState()
                 val settingsLoaded by preferences.isSettingsLoaded.collectAsState()
+
+                // Penanda TTFD untuk Macrobenchmark: selesai setelah daftar benar-benar tampil. Tanpa efek visual.
+                var fullyDrawnReported by remember { mutableStateOf(false) }
+                LaunchedEffect(loadState, settingsLoaded) {
+                    if (!fullyDrawnReported && settingsLoaded &&
+                        loadState is AppLoadState.Loaded && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    ) {
+                        fullyDrawnReported = true
+                        reportFullyDrawn()
+                    }
+                }
                 var onboardingLaunched by remember { mutableStateOf(false) }
                 LaunchedEffect(settingsLoaded, settings.onboardingCompleted) {
                     if (settingsLoaded && !settings.onboardingCompleted && !onboardingLaunched) {
