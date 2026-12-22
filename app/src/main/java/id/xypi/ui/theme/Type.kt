@@ -65,7 +65,13 @@ internal val XypiTypography = Typography(
     ),
     bodySmall = Defaults.bodySmall.atkinson(),
     labelLarge = Defaults.labelLarge.atkinson(),
-    labelMedium = Defaults.labelMedium.atkinson(),
+    // rail kompak 10/14 sp 600
+    labelMedium = TextStyle(
+        fontFamily = Atkinson,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+    ),
     // rail 12/16 sp 600
     labelSmall = TextStyle(
         fontFamily = Atkinson,

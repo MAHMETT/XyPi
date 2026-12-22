@@ -53,28 +53,28 @@ Home                     Semua aplikasi
 │ Peta             │     │ E              M │
 └──────────────────┘     └──────────────────┘
 
-Jeda                     Waktu habis
+Jeda (modal sesi)        Waktu habis
 ┌──────────────────┐     ┌──────────────────┐
-│                  │     │                  │
 │ Buka Instagram?  │     │ Waktu Instagram  │
-│                  │     │ hari ini habis.  │
-│ 5                │     │ 30 dari 30 menit │
-│                  │     │                  │
-│ Tidak jadi       │     │ Kembali          │
-│ Buka             │     │ Tambah 5 menit   │
+│ 15 menit         │     │ hari ini habis.  │
+│ 30 menit         │     │ 30 dari 30 menit │
+│ 60 menit         │     │                  │
+│ Kustom           │     │ Kembali          │
+│ Tidak jadi       │     │ Tambah 5 menit   │
 └──────────────────┘     └──────────────────┘
+Sesi berakhir: modal yang sama di atas aplikasi berisi "Perpanjang" dan "Keluar".
 ```
 
-## Rel huruf
-- Area sentuh selebar 40 dp, huruf tersebar rata secara vertikal.
-- Saat diseret: huruf aktif membesar (sampai 2x) dan bergeser ke dalam agar tidak tertutup jempol; tetangganya mengikuti seperti gelombang.
+## Rel huruf (direvisi 22 Des 2026, keputusan pemilik)
+- Area sentuh selebar 40 dp. Huruf kecil (gaya rail kompak 10/14 sp), rapat satu sama lain, dan seluruh kelompoknya di tengah secara vertikal; bukan tersebar dari ujung ke ujung layar.
+- Saat diseret: huruf yang menonjol mengikuti posisi jari secara interaktif dan intuitif. Seret sampai mentok atas atau bawah tetap memilih huruf pertama/terakhir (seperti Niagara dan Minimalist Phone), walaupun daftar tidak bisa bergeser lebih jauh. Huruf aktif membesar (maksimal sekitar 1,6x) dan bergeser ke dalam agar tidak tertutup jempol; tetangganya mengikuti seperti gelombang.
 - Daftar langsung melompat, tanpa animasi scroll panjang.
 - Getar `TextHandleMove` sekali per pergantian huruf.
 - TalkBack: rel dibaca sebagai penggeser dengan nilai huruf aktif.
 
 ## Gerak
 - Transisi layar: fade 120 ms. Gelombang rel: pegas tanpa pantulan.
-- Jeda: angka berganti tiap detik, tanpa lingkaran progres.
+- Jeda: modal pilihan muncul tanpa animasi masuk yang berlebihan; pilihan waktu habis langsung membuka aplikasi.
 - Hormati pengaturan "hapus animasi" di sistem.
 
 ## Komponen

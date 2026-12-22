@@ -41,9 +41,12 @@ Mahasiswa sering membuka HP tanpa tujuan, lalu tertahan di video pendek atau med
 - [ ] Nama diawali angka atau simbol masuk `#`.
 - [ ] Bisa dipakai dengan TalkBack.
 
-### F3. Jeda sadar
-- [ ] Membuka aplikasi bertanda "pengganggu" menampilkan hitung mundur 5 detik (bisa 5/10/20).
-- [ ] "Tidak jadi" selalu tersedia; "Buka" aktif setelah hitungan selesai.
+### F3. Jeda sadar (direvisi 22 Des 2026, keputusan pemilik)
+- [ ] Membuka aplikasi bertanda "pengganggu" menampilkan modal pilihan durasi sesi: preset 15/30/60 menit atau kustom 1-120 menit. Bukan timer hitung mundur.
+- [ ] "Tidak jadi" selalu tersedia. Pilihan durasi langsung membuka aplikasi dengan izin sesi hingga durasi itu berakhir; sesi yang masih aktif membuat aplikasi bisa dibuka lagi tanpa modal sampai habis.
+- [ ] Berlaku juga bila aplikasi dibuka lewat notifikasi atau Recents (ditegakkan service).
+- [ ] Saat sesi berakhir ketika aplikasi sedang dipakai, modal dua pilihan muncul di atas aplikasi: "Perpanjang" (membuka modal pilihan durasi yang sama) dan "Keluar" (kembali ke launcher).
+- [ ] Batas harian F4 tetap plafon keras terpisah dan didahulukan atas sesi.
 
 ### F4. Batas waktu harian
 - [ ] Batas per aplikasi: 15/30/60 menit atau kustom; reset tengah malam waktu lokal.

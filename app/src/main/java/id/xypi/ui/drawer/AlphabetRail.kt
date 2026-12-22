@@ -10,20 +10,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
@@ -49,7 +49,8 @@ import kotlin.math.roundToInt
 
 enum class AlphabetRailSide { Left, Right }
 
-private val InwardShift = 12.dp
+private val InwardShift = 8.dp
+private val RailRowHeight = 20.dp
 
 // Indeks huruf dari posisi Y: tiap huruf memiliki pita setinggi totalHeight / letterCount.
 internal fun railLetterIndexForOffset(offsetY: Float, totalHeight: Float, letterCount: Int): Int {
@@ -79,7 +80,9 @@ fun AlphabetRail(
     val waveSpec: AnimationSpec<Float> =
         if (animationsEnabled) spring(dampingRatio = Spring.DampingRatioNoBouncy) else snap()
 
-    val activeIndex = letters.indexOf(activeLetter)
+    var dragIndex by remember { mutableStateOf<Int?>(null) }
+    val activeIndex = dragIndex ?: letters.indexOf(activeLetter)
+    val activeLetterText = letters.getOrNull(activeIndex).orEmpty()
     val haptic = LocalHapticFeedback.current
     val latestOnSelected by rememberUpdatedState(onLetterSelected)
     val latestHaptic by rememberUpdatedState(haptic)
@@ -87,12 +90,12 @@ fun AlphabetRail(
     val maxShiftPx = with(LocalDensity.current) { InwardShift.toPx() }
     val inward = if (side == AlphabetRailSide.Right) -1f else 1f
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .semantics(mergeDescendants = true) {
                 // Compose versi ini belum punya Role.Slider; rangeInfo + setProgress membuat TalkBack membacanya sebagai SeekBar/penggeser.
                 contentDescription = description
-                stateDescription = activeLetter.orEmpty()
+                stateDescription = activeLetterText
                 progressBarRangeInfo = ProgressBarRangeInfo(
                     current = (activeIndex + 1).coerceAtLeast(1).toFloat(),
                     range = 1f..letters.size.toFloat(),
@@ -116,6 +119,7 @@ fun AlphabetRail(
                     val index = railLetterIndexForOffset(y, size.height.toFloat(), letters.size)
                     if (index < 0 || index == lastIndex) return
                     lastIndex = index
+                    dragIndex = index
                     latestHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     latestOnSelected(letters[index])
                 }
@@ -128,47 +132,48 @@ fun AlphabetRail(
                         change.consume()
                         select(change.position.y)
                     },
+                    onDragEnd = { dragIndex = null },
+                    onDragCancel = { dragIndex = null },
                 )
             },
     ) {
-        // Huruf diletakkan di tengah pita setinggi rail / jumlah huruf, sama dengan pembagian railLetterIndexForOffset.
-        val bandHeight = maxHeight / letters.size
-        letters.forEachIndexed { index, letter ->
-            val distance = abs(index - activeIndex)
-            val targetScale = when {
-                activeIndex < 0 -> 1f
-                distance == 0 -> 2f
-                distance == 1 -> 1.5f
-                distance == 2 -> 1.25f
-                else -> 1f
-            }
-            val targetShift = inward * maxShiftPx * (targetScale - 1f)
-            val scale by animateFloatAsState(targetScale, waveSpec, label = "railScale")
-            val shift by animateFloatAsState(targetShift, waveSpec, label = "railShift")
-            Box(
-                modifier = Modifier
-                    .offset(y = bandHeight * index)
-                    .fillMaxWidth()
-                    .height(bandHeight),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = letter,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (index == activeIndex) {
-                        MaterialTheme.colorScheme.onBackground
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.graphicsLayer {
-                        translationX = shift
-                        scaleX = scale
-                        scaleY = scale
-                        transformOrigin = TransformOrigin.Center
-                    },
-                )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            letters.forEachIndexed { index, letter ->
+                val distance = abs(index - activeIndex)
+                val targetScale = when {
+                    activeIndex < 0 -> 1f
+                    distance == 0 -> 1.6f
+                    distance == 1 -> 1.3f
+                    distance == 2 -> 1.15f
+                    else -> 1f
+                }
+                val targetShift = inward * maxShiftPx * (targetScale - 1f)
+                val scale by animateFloatAsState(targetScale, waveSpec, label = "railScale")
+                val shift by animateFloatAsState(targetShift, waveSpec, label = "railShift")
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = RailRowHeight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = letter,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (index == activeIndex) {
+                            MaterialTheme.colorScheme.onBackground
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.graphicsLayer {
+                            translationX = shift
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = TransformOrigin.Center
+                        },
+                    )
+                }
             }
         }
     }
@@ -188,8 +193,7 @@ private fun AlphabetRailPreviewContent(darkTheme: Boolean) {
                 activeLetter = "E",
                 onLetterSelected = {},
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .fillMaxHeight()
+                    .align(Alignment.CenterEnd)
                     .width(40.dp),
             )
         }

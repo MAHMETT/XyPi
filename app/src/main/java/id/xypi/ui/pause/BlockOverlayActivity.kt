@@ -20,6 +20,9 @@ class BlockOverlayActivity : ComponentActivity() {
         const val EXTRA_USED_MINUTES = "id.xypi.extra.USED_MINUTES"
         const val EXTRA_LIMIT_MINUTES = "id.xypi.extra.LIMIT_MINUTES"
         const val EXTRA_BONUS_AVAILABLE = "id.xypi.extra.BONUS_AVAILABLE"
+        const val EXTRA_MODE = "id.xypi.extra.MODE"
+        const val MODE_DAILY = "daily"
+        const val MODE_SESSION = "session"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,6 +35,11 @@ class BlockOverlayActivity : ComponentActivity() {
         val usedMinutes = intent.getIntExtra(EXTRA_USED_MINUTES, 0)
         val limitMinutes = intent.getIntExtra(EXTRA_LIMIT_MINUTES, 0)
         val bonusAvailable = intent.getBooleanExtra(EXTRA_BONUS_AVAILABLE, false)
+        val mode = if (intent.getStringExtra(EXTRA_MODE) == MODE_SESSION) {
+            BlockShowMode.SessionExpired
+        } else {
+            BlockShowMode.DailyLimit
+        }
         setContent {
             XypiTheme {
                 val dailyUsageRepository = remember {
@@ -59,6 +67,18 @@ class BlockOverlayActivity : ComponentActivity() {
                             if (granted) finish()
                         }
                     },
+                    onExtend = {
+                        startActivity(
+                            Intent(this, PauseActivity::class.java)
+                                .putExtra(PauseActivity.EXTRA_PACKAGE_NAME, packageName)
+                                .putExtra(PauseActivity.EXTRA_APP_LABEL, appLabel)
+                                .putExtra(PauseActivity.EXTRA_CLASS_NAME, "")
+                                .putExtra(PauseActivity.EXTRA_PROFILE_KEY, "")
+                                .putExtra(PauseActivity.EXTRA_OPEN_TARGET, false),
+                        )
+                        finish()
+                    },
+                    mode = mode,
                 )
             }
         }

@@ -47,6 +47,13 @@
     <string name="pause_open">Buka</string>
     <string name="pause_cancel">Tidak jadi</string>
     <string name="pause_countdown_description">%1$d detik</string>
+    <string name="pause_session_body">Pilih durasi untuk membuka aplikasi ini.</string>
+    <string name="pause_session_custom">Kustom</string>
+    <string name="pause_session_custom_hint">Menit (1-120)</string>
+    <string name="pause_session_custom_error">Masukkan angka 1-120.</string>
+    <string name="session_expired_body">Sesi untuk aplikasi ini sudah berakhir.</string>
+    <string name="session_extend">Perpanjang</string>
+    <string name="session_exit">Keluar</string>
     <string name="onboarding_title">Selamat datang</string>
     <string name="onboarding_default_title">Jadikan xypi launcher default</string>
     <string name="onboarding_default_body">Agar xypi tampil saat tombol Home ditekan.</string>

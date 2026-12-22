@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -134,9 +133,8 @@ fun AppDrawerScreen(
                 side = railSide,
                 modifier = Modifier
                     .align(
-                        if (railSide == AlphabetRailSide.Right) Alignment.TopEnd else Alignment.TopStart,
+                        if (railSide == AlphabetRailSide.Right) Alignment.CenterEnd else Alignment.CenterStart,
                     )
-                    .fillMaxHeight()
                     .width(40.dp),
             )
         }

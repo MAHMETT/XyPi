@@ -23,6 +23,8 @@ import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.DailyLimitLogic
 import id.xypi.data.DailyUsageRepository
 import id.xypi.data.DailyUsageState
+import id.xypi.data.SessionExpiryLogic
+import id.xypi.data.SessionRepository
 import id.xypi.data.UserAppSettings
 import id.xypi.ui.pause.BlockOverlayActivity
 import java.io.File
@@ -40,6 +42,7 @@ class LimitService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var preferencesRepository: AppPreferencesRepository
     private lateinit var usageRepository: DailyUsageRepository
+    private lateinit var sessionRepository: SessionRepository
     private val labelCache = mutableMapOf<String, String>()
 
     @Volatile
@@ -48,6 +51,9 @@ class LimitService : Service() {
     @Volatile
     private var todayState: DailyUsageState = DailyUsageState("")
 
+    @Volatile
+    private var sessions: Map<String, Long> = emptyMap()
+
     private var defaultDialerPackage: String? = null
 
     override fun onCreate() {
@@ -55,6 +61,7 @@ class LimitService : Service() {
         isRunning = true
         preferencesRepository = AppPreferencesRepository(this)
         usageRepository = DailyUsageRepository(this)
+        sessionRepository = SessionRepository(this)
         defaultDialerPackage = try {
             getSystemService(TelecomManager::class.java)?.defaultDialerPackage
         } catch (e: Exception) {
@@ -89,12 +96,16 @@ class LimitService : Service() {
         scope.launch {
             usageRepository.todayState.collect { todayState = it }
         }
+        scope.launch {
+            sessionRepository.sessions.collect { sessions = it }
+        }
 
         scope.launch {
             var permissionMissing: Boolean? = null
             var screenOff = false
             var lastForeground: String? = null
             var shownForPackage: String? = null
+            var shownSessionForPackage: String? = null
             var pollCount = 0
             val pendingByPackage = mutableMapOf<String, Long>()
             var lastPollAt = System.currentTimeMillis()
@@ -123,6 +134,7 @@ class LimitService : Service() {
                         permissionMissing = true
                     }
                     shownForPackage = null
+                    shownSessionForPackage = null
                     lastForeground = null
                     heartbeat(pollCount, null, false, 0L)
                     delay(POLL_MS)
@@ -142,6 +154,7 @@ class LimitService : Service() {
                         screenOff = true
                     }
                     shownForPackage = null
+                    shownSessionForPackage = null
                     lastForeground = null
                     heartbeat(pollCount, null, true, 0L)
                     delay(POLL_MS)
@@ -154,6 +167,7 @@ class LimitService : Service() {
                     flushPending()
                     appendLog(this@LimitService, "FOREGROUND ${current ?: "null"}")
                     shownForPackage = null
+                    shownSessionForPackage = null
                     lastForeground = current
                 }
 
@@ -168,40 +182,60 @@ class LimitService : Service() {
                     flushPending()
                 }
 
-                if (current != null && !exemptPackage(current) && shownForPackage != current) {
+                if (current != null && !exemptPackage(current)) {
                     val usedSec = (todayState.usedSecondsByPackage[current] ?: 0L) +
                         (pendingByPackage[current] ?: 0L)
                     val limit = settings.limits[current]
                     val bonusUsed = current in todayState.bonusUsedPackages
                     if (DailyLimitLogic.shouldBlock(usedSec, limit, bonusUsed)) {
-                        flushPending()
-                        shownForPackage = current
-                        val label = labelCache.getOrPut(current) {
+                        if (shownForPackage != current) {
+                            flushPending()
+                            shownForPackage = current
+                            val label = labelFor(current)
+                            val limitMinutes = DailyLimitLogic.effectiveLimitMinutes(limit, bonusUsed)!!
+                            appendLog(
+                                this@LimitService,
+                                "OVERLAY_REQUEST pkg=$current label=$label usedSec=$usedSec " +
+                                    "limitMin=$limitMinutes bonus=$bonusUsed",
+                            )
                             try {
-                                packageManager.getApplicationLabel(
-                                    packageManager.getApplicationInfo(current, 0),
-                                ).toString()
-                            } catch (e: PackageManager.NameNotFoundException) {
-                                current
+                                val intent = Intent(this@LimitService, BlockOverlayActivity::class.java)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                    .putExtra(BlockOverlayActivity.EXTRA_MODE, "daily")
+                                    .putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, current)
+                                    .putExtra(BlockOverlayActivity.EXTRA_APP_LABEL, label)
+                                    .putExtra(BlockOverlayActivity.EXTRA_USED_MINUTES, (usedSec / 60).toInt())
+                                    .putExtra(BlockOverlayActivity.EXTRA_LIMIT_MINUTES, limitMinutes)
+                                    .putExtra(BlockOverlayActivity.EXTRA_BONUS_AVAILABLE, !bonusUsed)
+                                startActivity(intent)
+                            } catch (e: Exception) {
+                                appendLog(this@LimitService, "OVERLAY_FAIL ${e.message}")
                             }
                         }
-                        val limitMinutes = DailyLimitLogic.effectiveLimitMinutes(limit, bonusUsed)!!
-                        appendLog(
-                            this@LimitService,
-                            "OVERLAY_REQUEST pkg=$current label=$label usedSec=$usedSec " +
-                                "limitMin=$limitMinutes bonus=$bonusUsed",
-                        )
-                        try {
-                            val intent = Intent(this@LimitService, BlockOverlayActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                                .putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, current)
-                                .putExtra(BlockOverlayActivity.EXTRA_APP_LABEL, label)
-                                .putExtra(BlockOverlayActivity.EXTRA_USED_MINUTES, (usedSec / 60).toInt())
-                                .putExtra(BlockOverlayActivity.EXTRA_LIMIT_MINUTES, limitMinutes)
-                                .putExtra(BlockOverlayActivity.EXTRA_BONUS_AVAILABLE, !bonusUsed)
-                            startActivity(intent)
-                        } catch (e: Exception) {
-                            appendLog(this@LimitService, "OVERLAY_FAIL ${e.message}")
+                    } else if (isDisturbing(current) && shownSessionForPackage != current) {
+                        val expiry = sessions[current]
+                        if (!SessionExpiryLogic.isActive(expiry, now)) {
+                            flushPending()
+                            shownSessionForPackage = current
+                            val label = labelFor(current)
+                            val reason = if (expiry == null) "belumAda" else "berakhir"
+                            appendLog(
+                                this@LimitService,
+                                "SESSION_REQUIRED pkg=$current label=$label alasan=$reason",
+                            )
+                            try {
+                                val intent = Intent(
+                                    this@LimitService,
+                                    BlockOverlayActivity::class.java,
+                                )
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                    .putExtra(BlockOverlayActivity.EXTRA_MODE, "session")
+                                    .putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, current)
+                                    .putExtra(BlockOverlayActivity.EXTRA_APP_LABEL, label)
+                                startActivity(intent)
+                            } catch (e: Exception) {
+                                appendLog(this@LimitService, "OVERLAY_FAIL ${e.message}")
+                            }
                         }
                     }
                 }
@@ -215,6 +249,20 @@ class LimitService : Service() {
             }
         }
     }
+
+    private fun labelFor(pkg: String): String = labelCache.getOrPut(pkg) {
+        try {
+            packageManager.getApplicationLabel(
+                packageManager.getApplicationInfo(pkg, 0),
+            ).toString()
+        } catch (e: PackageManager.NameNotFoundException) {
+            pkg
+        }
+    }
+
+    // disturbingKeys disimpan sebagai identityKey ("pkg/class/profile"); di sini hanya package yang diketahui.
+    private fun isDisturbing(pkg: String): Boolean =
+        settings.disturbingKeys.any { it == pkg || it.startsWith("$pkg/") }
 
     private fun exemptPackage(pkg: String): Boolean =
         pkg == packageName ||
@@ -236,6 +284,7 @@ class LimitService : Service() {
         scope.cancel()
         preferencesRepository.close()
         usageRepository.close()
+        sessionRepository.close()
         appendLog(this, "SERVICE_STOPPED")
         super.onDestroy()
     }

@@ -27,11 +27,14 @@ import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
+import id.xypi.data.DailyLimitLogic
+import id.xypi.data.DailyUsageRepository
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.drawer.AppDrawerScreen
 import id.xypi.ui.home.AppContextMenuSheet
 import id.xypi.ui.home.HomeScreen
 import id.xypi.ui.home.RenameDialog
+import id.xypi.ui.pause.BlockOverlayActivity
 import id.xypi.ui.pause.PauseActivity
 import id.xypi.ui.settings.OnboardingActivity
 import id.xypi.ui.settings.SettingsActivity
@@ -57,6 +60,11 @@ class MainActivity : ComponentActivity() {
                 }
                 val settings by preferences.settings.collectAsState()
                 val settingsLoaded by preferences.isSettingsLoaded.collectAsState()
+                val dailyUsageRepository = remember { DailyUsageRepository(context) }
+                DisposableEffect(dailyUsageRepository) {
+                    onDispose { dailyUsageRepository.close() }
+                }
+                val dailyState by dailyUsageRepository.todayState.collectAsState()
                 var onboardingLaunched by remember { mutableStateOf(false) }
                 LaunchedEffect(settingsLoaded, settings.onboardingCompleted) {
                     if (settingsLoaded && !settings.onboardingCompleted && !onboardingLaunched) {
@@ -80,16 +88,35 @@ class MainActivity : ComponentActivity() {
 
                 fun openEntry(entry: AppEntry) {
                     if (entry.identityKey() in settings.disturbingKeys) {
-                        val intent = Intent(context, PauseActivity::class.java).apply {
-                            putExtra(PauseActivity.EXTRA_PACKAGE_NAME, entry.packageName)
-                            putExtra(PauseActivity.EXTRA_CLASS_NAME, entry.className)
-                            putExtra(PauseActivity.EXTRA_PROFILE_KEY, entry.profileKey)
-                            putExtra(
-                                PauseActivity.EXTRA_APP_LABEL,
-                                AppListLogic.displayLabel(entry, customLabels),
-                            )
+                        val displayLabel = AppListLogic.displayLabel(entry, customLabels)
+                        val pkg = entry.packageName
+                        // shortcut: pending service (≤30 dtk) belum terlihat di snapshot; diterima.
+                        val used = dailyState.usedSecondsByPackage[pkg] ?: 0L
+                        val limit = settings.limits[pkg]
+                        val bonus = pkg in dailyState.bonusUsedPackages
+                        if (DailyLimitLogic.shouldBlock(used, limit, bonus)) {
+                            val intent = Intent(context, BlockOverlayActivity::class.java).apply {
+                                putExtra(BlockOverlayActivity.EXTRA_MODE, "daily")
+                                putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, pkg)
+                                putExtra(BlockOverlayActivity.EXTRA_APP_LABEL, displayLabel)
+                                putExtra(BlockOverlayActivity.EXTRA_USED_MINUTES, (used / 60).toInt())
+                                putExtra(
+                                    BlockOverlayActivity.EXTRA_LIMIT_MINUTES,
+                                    DailyLimitLogic.effectiveLimitMinutes(limit, bonus)!!,
+                                )
+                                putExtra(BlockOverlayActivity.EXTRA_BONUS_AVAILABLE, !bonus)
+                            }
+                            context.startActivity(intent)
+                        } else {
+                            val intent = Intent(context, PauseActivity::class.java).apply {
+                                putExtra(PauseActivity.EXTRA_PACKAGE_NAME, entry.packageName)
+                                putExtra(PauseActivity.EXTRA_CLASS_NAME, entry.className)
+                                putExtra(PauseActivity.EXTRA_PROFILE_KEY, entry.profileKey)
+                                putExtra(PauseActivity.EXTRA_APP_LABEL, displayLabel)
+                                putExtra(PauseActivity.EXTRA_OPEN_TARGET, true)
+                            }
+                            context.startActivity(intent)
                         }
-                        context.startActivity(intent)
                     } else {
                         appRepository.launchApp(entry)
                     }

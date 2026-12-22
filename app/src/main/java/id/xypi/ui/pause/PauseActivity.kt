@@ -1,18 +1,23 @@
 package id.xypi.ui.pause
 
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
+import id.xypi.MainActivity
 import id.xypi.data.AppEntry
-import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
+import id.xypi.data.SessionRepository
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
 
@@ -22,10 +27,12 @@ class PauseActivity : ComponentActivity() {
         const val EXTRA_CLASS_NAME = "id.xypi.extra.CLASS_NAME"
         const val EXTRA_PROFILE_KEY = "id.xypi.extra.PROFILE_KEY"
         const val EXTRA_APP_LABEL = "id.xypi.extra.APP_LABEL"
+        const val EXTRA_OPEN_TARGET = "id.xypi.extra.OPEN_TARGET"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         enableEdgeToEdge()
         val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME).orEmpty()
         val className = intent.getStringExtra(EXTRA_CLASS_NAME).orEmpty()
@@ -33,6 +40,7 @@ class PauseActivity : ComponentActivity() {
         val appLabel = intent.getStringExtra(EXTRA_APP_LABEL)
             ?.takeIf { it.isNotBlank() }
             ?: packageName.ifBlank { "aplikasi" }
+        val openTarget = intent.getBooleanExtra(EXTRA_OPEN_TARGET, false)
         setContent {
             XypiTheme {
                 val context = LocalContext.current
@@ -45,25 +53,38 @@ class PauseActivity : ComponentActivity() {
                     )
                 }
                 val appRepository = remember { AppRepository(context).also { it.start() } }
-                DisposableEffect(appRepository) {
-                    onDispose { appRepository.close() }
+                val sessionRepository = remember { SessionRepository(context) }
+                DisposableEffect(appRepository, sessionRepository) {
+                    onDispose {
+                        appRepository.close()
+                        sessionRepository.close()
+                    }
                 }
-                val preferences = remember { AppPreferencesRepository(context) }
-                DisposableEffect(preferences) {
-                    onDispose { preferences.close() }
-                }
-                val settings by preferences.settings.collectAsState()
-                PauseScreen(
-                    appLabel = appLabel,
-                    durationSeconds = settings.pauseDurationSeconds,
-                    onOpen = {
-                        lifecycleScope.launch {
-                            appRepository.launchAppAndWait(targetEntry)
+                Box(Modifier.fillMaxSize()) {
+                    PauseScreen(
+                        appLabel = appLabel,
+                        onChoose = { minutes ->
+                            lifecycleScope.launch {
+                                sessionRepository.grantMinutes(packageName, minutes)
+                                if (openTarget) {
+                                    appRepository.launchAppAndWait(targetEntry)
+                                }
+                                finish()
+                            }
+                        },
+                        onCancel = {
+                            if (!openTarget) {
+                                startActivity(
+                                    Intent(this@PauseActivity, MainActivity::class.java).addFlags(
+                                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                                            Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                                    ),
+                                )
+                            }
                             finish()
-                        }
-                    },
-                    onCancel = { finish() },
-                )
+                        },
+                    )
+                }
             }
         }
     }
