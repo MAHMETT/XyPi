@@ -169,29 +169,33 @@ private fun SettingsContent(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 32.dp, top = 32.dp, end = 32.dp, bottom = 32.dp),
         ) {
-            IconButton(
-                onClick = {
-                    if (page == SettingsPage.Menu) {
-                        onBack()
-                    } else {
-                        onPageChange(SettingsPage.Menu)
-                    }
-                },
-                modifier = Modifier.size(48.dp),
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.limit_back),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(24.dp),
+                IconButton(
+                    onClick = {
+                        if (page == SettingsPage.Menu) {
+                            onBack()
+                        } else {
+                            onPageChange(SettingsPage.Menu)
+                        }
+                    },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.limit_back),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(pageTitleRes(page)),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(pageTitleRes(page)),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
             Spacer(Modifier.height(16.dp))
 
             when (page) {
@@ -393,6 +397,7 @@ private fun LimitsPage(
                 },
                 active = limitMinutes != null,
                 onClick = { onLimitClick(entry) },
+                labelStyle = MaterialTheme.typography.headlineSmall,
             )
         }
     }
@@ -505,6 +510,7 @@ private fun HiddenPage(
                 status = stringResource(R.string.settings_unhide),
                 active = false,
                 onClick = { onUnhide(entry) },
+                labelStyle = MaterialTheme.typography.headlineSmall,
             )
         }
     }

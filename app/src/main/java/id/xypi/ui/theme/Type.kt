@@ -33,12 +33,12 @@ internal val XypiTypography = Typography(
     displaySmall = Defaults.displaySmall.atkinson(),
     headlineLarge = Defaults.headlineLarge.atkinson(),
     headlineMedium = Defaults.headlineMedium.atkinson(),
-    // app 24/32 sp 400
+    // app 20/28 sp 400
     headlineSmall = TextStyle(
         fontFamily = Atkinson,
         fontWeight = FontWeight.Normal,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
+        fontSize = 20.sp,
+        lineHeight = 28.sp,
     ),
     // title 22/28 sp 600
     titleLarge = TextStyle(

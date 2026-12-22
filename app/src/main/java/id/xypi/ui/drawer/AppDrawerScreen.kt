@@ -88,12 +88,12 @@ fun AppDrawerScreen(
     railSide: AlphabetRailSide = AlphabetRailSide.Right,
 ) {
     // Seksi dan kuncinya dari label tampilan agar hasil ganti nama ikut terkelompok benar.
-    val sections = remember(apps, favorites, customLabels) {
-        val letterSections = AppListLogic.sortedApps(apps)
+    val sorted = remember(apps) { AppListLogic.sortedApps(apps) }
+    val sections = remember(sorted, favorites, customLabels) {
+        val letterSections = sorted
             .groupBy { AppListLogic.sectionKey(AppListLogic.displayLabel(it, customLabels)) }
             .toList()
-            .sortedWith(compareBy({ it.first == "#" }, { it.first }))
-            .map { (key, entries) -> key to entries }
+            .sortedWith(compareBy({ AppListLogic.sectionRank(it.first) }, { it.first }))
         val ordered = if (favorites.isEmpty()) {
             letterSections
         } else {
@@ -122,11 +122,11 @@ fun AppDrawerScreen(
     }
     val effectiveQuery = if (showSearchBar) appliedQuery else ""
     val searching = effectiveQuery.isNotBlank()
-    val searchResults = remember(apps, customLabels, effectiveQuery) {
+    val searchResults = remember(sorted, customLabels, effectiveQuery) {
         if (effectiveQuery.isBlank()) {
             emptyList()
         } else {
-            AppListLogic.searchApps(apps, effectiveQuery, customLabels)
+            AppListLogic.filterApps(sorted, effectiveQuery, customLabels)
         }
     }
     val listStartPadding = if (railSide == AlphabetRailSide.Left) 80.dp else 32.dp
@@ -210,7 +210,10 @@ fun AppDrawerScreen(
                                     modifier = Modifier.padding(top = 16.dp),
                                 )
                             }
-                            items(section.entries) { entry ->
+                            items(
+                                items = section.entries,
+                                key = { entry -> section.key + "_" + entry.identityKey() },
+                            ) { entry ->
                                 AppRow(
                                     label = AppListLogic.displayLabel(entry, customLabels),
                                     onClick = { onAppClick(entry) },
@@ -224,6 +227,15 @@ fun AppDrawerScreen(
                             letters = railLetters,
                             activeLetter = activeLetter,
                             onLetterSelected = { letter ->
+                                val target = sections.firstOrNull { it.key == letter }
+                                if (target != null) {
+                                    railScrollJob?.cancel()
+                                    railScrollJob = scope.launch {
+                                        listState.scrollToItem(target.startIndex)
+                                    }
+                                }
+                            },
+                            onDragEnded = { letter ->
                                 val target = sections.firstOrNull { it.key == letter }
                                 if (target != null) {
                                     railScrollJob?.cancel()
@@ -334,7 +346,7 @@ private fun DrawerPill(
 ) {
     Row(
         modifier = modifier
-            .height(56.dp)
+            .height(52.dp)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.background)
             .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
@@ -346,11 +358,11 @@ private fun DrawerPill(
             modifier = Modifier.semantics { contentDescription = statsDescription },
         ) {
             Row(
-                modifier = Modifier.size(24.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+                modifier = Modifier.height(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                listOf(10, 16, 22).forEach { barHeight ->
+                listOf(8, 12, 18).forEach { barHeight ->
                     Box(
                         modifier = Modifier
                             .width(4.dp)
@@ -360,12 +372,18 @@ private fun DrawerPill(
                 }
             }
         }
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(24.dp)
+                .background(MaterialTheme.colorScheme.outline),
+        )
         PillButton(onClick = onOpenSettings) {
             Icon(
                 imageVector = Icons.Filled.Settings,
                 contentDescription = stringResource(R.string.settings_title),
                 tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }

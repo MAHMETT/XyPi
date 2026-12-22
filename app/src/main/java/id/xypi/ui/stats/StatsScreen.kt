@@ -94,23 +94,27 @@ fun StatsScreen(
             .verticalScroll(rememberScrollState())
             .padding(start = 32.dp, top = 32.dp, end = 32.dp, bottom = 32.dp),
     ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.size(48.dp),
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.limit_back),
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(24.dp),
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.limit_back),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Text(
+                text = stringResource(R.string.stats_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.stats_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
         Spacer(Modifier.height(16.dp))
 
         when {
@@ -440,7 +444,7 @@ private fun AppUsageRow(segment: StatsSegment) {
         )
         Text(
             text = segment.label,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

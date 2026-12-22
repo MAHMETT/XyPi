@@ -1,6 +1,7 @@
 package id.xypi.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // Shortcut: accent stripping & per-locale collation not needed for MVP; only ASCII A-Z/# sections.
@@ -121,5 +122,60 @@ class AppListLogicTest {
         )
         assertEquals(apps, AppListLogic.searchApps(apps, "   ", emptyMap()))
         assertEquals(apps, AppListLogic.searchApps(apps, "", emptyMap()))
+    }
+
+    @Test
+    fun sectionRankFavoritesThenHashThenLetters() {
+        assertEquals(0, AppListLogic.sectionRank("★"))
+        assertEquals(1, AppListLogic.sectionRank("#"))
+        assertEquals(1, AppListLogic.sectionRank(AppListLogic.sectionKey("3D Agile")))
+        assertEquals(2, AppListLogic.sectionRank("A"))
+        assertEquals(2, AppListLogic.sectionRank("Z"))
+        assertTrue(AppListLogic.sectionRank("★") < AppListLogic.sectionRank("#"))
+        assertTrue(AppListLogic.sectionRank("#") < AppListLogic.sectionRank("A"))
+    }
+
+    @Test
+    fun filterAppsBlankQueryReturnsInputIdenticalIncludingOrder() {
+        val apps = listOf(
+            entry("com.z", label = "Zeta"),
+            entry("com.a", label = "Alpha"),
+            entry("com.m", label = "Middle"),
+        )
+        assertEquals(apps, AppListLogic.filterApps(apps, "  ", emptyMap()))
+        assertEquals(apps, AppListLogic.filterApps(apps, "", emptyMap()))
+    }
+
+    @Test
+    fun filterAppsMatchesCustomLabelAndPackage() {
+        val apps = listOf(
+            entry("com.a", label = "Original"),
+            entry("com.whatsapp", label = "WhatsApp"),
+        )
+        val labels = mapOf("com.a/Main/UserHandle{0}" to "Alias")
+        assertEquals(
+            listOf("Original"),
+            AppListLogic.filterApps(apps, "alias", labels).map { it.label },
+        )
+        assertEquals(
+            listOf("WhatsApp"),
+            AppListLogic.filterApps(apps, "WHATSAPP", labels).map { it.label },
+        )
+    }
+
+    @Test
+    fun filterAppsDoesNotResortInputOrder() {
+        val apps = listOf(
+            entry("com.z", label = "Zeta"),
+            entry("com.a", label = "Apple"),
+            entry("com.m", label = "beta"),
+        )
+        val result = AppListLogic.filterApps(apps, "a", emptyMap())
+        assertEquals(listOf("Zeta", "Apple", "beta"), result.map { it.label })
+        val unsorted = listOf(
+            entry("com.z", label = "Zeta"),
+            entry("com.b", label = "Beta"),
+        )
+        assertEquals(listOf("Zeta", "Beta"), AppListLogic.filterApps(unsorted, "a", emptyMap()).map { it.label })
     }
 }
