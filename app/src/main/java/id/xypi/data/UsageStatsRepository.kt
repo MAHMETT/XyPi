@@ -1,5 +1,6 @@
 package id.xypi.data
 
+import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import java.time.Instant
@@ -34,13 +35,26 @@ data class PackageSeconds(
     val totalSeconds: Long,
 )
 
-enum class UsageRange(val days: Int) {
-    Today(1),
-    Week(7),
-    Month(30),
+data class UsageEventSample(
+    val packageName: String,
+    val eventType: Int,
+    val atMillis: Long,
+)
+
+enum class UsageRange {
+    Last1Hour,
+    Last3Hours,
+    Last12Hours,
+    Last24Hours,
+    Yesterday,
+    Last7Days,
+    Last30Days,
 }
 
 object UsageStatsLogic {
+    const val EVENT_RESUMED = 1 // UsageEvents.Event.ACTIVITY_RESUMED
+    const val EVENT_PAUSED_OR_STOPPED = 2 // UsageEvents.Event.ACTIVITY_PAUSED (ACTIVITY_STOPPED=23 dipetakan di query)
+
     fun formatDuration(totalSeconds: Long): String {
         val seconds = totalSeconds.coerceAtLeast(0)
         if (seconds < 3600) return "${seconds / 60} menit"
@@ -85,6 +99,86 @@ object UsageStatsLogic {
             DayTotal(date, byDate[date] ?: 0L)
         }
     }
+
+    fun foregroundSeconds(
+        events: List<UsageEventSample>,
+        startMs: Long,
+        endMs: Long,
+    ): Map<String, Long> {
+        if (endMs <= startMs) return emptyMap()
+        val seconds = mutableMapOf<String, Long>()
+        var activePackage: String? = null
+        var sessionStart = 0L
+
+        fun closeSession(atMillis: Long) {
+            val pkg = activePackage ?: return
+            val from = maxOf(sessionStart, startMs)
+            val to = minOf(atMillis, endMs)
+            if (to > from) {
+                val credit = (to - from) / 1000L
+                if (credit > 0) seconds[pkg] = (seconds[pkg] ?: 0L) + credit
+            }
+            activePackage = null
+        }
+
+        for (event in events.sortedBy { it.atMillis }) {
+            if (event.atMillis < startMs) {
+                when (event.eventType) {
+                    EVENT_RESUMED -> {
+                        activePackage = event.packageName
+                        sessionStart = event.atMillis
+                    }
+                    EVENT_PAUSED_OR_STOPPED -> {
+                        if (activePackage == event.packageName) activePackage = null
+                    }
+                }
+                continue
+            }
+            if (event.atMillis > endMs) continue
+            when (event.eventType) {
+                EVENT_RESUMED -> {
+                    closeSession(event.atMillis)
+                    activePackage = event.packageName
+                    sessionStart = event.atMillis
+                }
+                EVENT_PAUSED_OR_STOPPED -> {
+                    if (activePackage == event.packageName) closeSession(event.atMillis)
+                }
+            }
+        }
+        closeSession(endMs)
+        return seconds.filterValues { it > 0 }
+    }
+
+    fun rangeStartMillis(range: UsageRange, nowMs: Long, zone: ZoneId): Long {
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        return when (range) {
+            UsageRange.Last1Hour -> nowMs - 1 * 3600_000L
+            UsageRange.Last3Hours -> nowMs - 3 * 3600_000L
+            UsageRange.Last12Hours -> nowMs - 12 * 3600_000L
+            UsageRange.Last24Hours -> nowMs - 24 * 3600_000L
+            UsageRange.Yesterday -> startOfDayMillis(today.minusDays(1), zone)
+            UsageRange.Last7Days -> startOfDayMillis(today.minusDays(6), zone)
+            UsageRange.Last30Days -> startOfDayMillis(today.minusDays(29), zone)
+        }
+    }
+
+    fun rangeEndMillis(range: UsageRange, nowMs: Long, zone: ZoneId): Long {
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        return when (range) {
+            UsageRange.Last1Hour,
+            UsageRange.Last3Hours,
+            UsageRange.Last12Hours,
+            UsageRange.Last24Hours,
+            UsageRange.Last7Days,
+            UsageRange.Last30Days,
+            -> nowMs
+            UsageRange.Yesterday -> startOfDayMillis(today, zone)
+        }
+    }
+
+    private fun startOfDayMillis(date: LocalDate, zone: ZoneId): Long =
+        date.atStartOfDay(zone).toInstant().toEpochMilli()
 }
 
 class UsageStatsRepository(
@@ -100,21 +194,50 @@ class UsageStatsRepository(
         disturbingPackages: Set<String>,
     ): UsageStatsSummary = withContext(ioDispatcher) {
         val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
-        val rangeStart = today.minusDays((range.days - 1).toLong())
         val nowMillis = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val rangeStart = UsageStatsLogic.rangeStartMillis(range, nowMillis, zone)
+        val rangeEnd = UsageStatsLogic.rangeEndMillis(range, nowMillis, zone)
 
-        val rangeStats = usageStatsManager?.queryUsageStats(
-            UsageStatsManager.INTERVAL_DAILY,
-            startOfDayMillis(rangeStart, zone),
-            nowMillis,
-        ).orEmpty()
-        val totalByPackage = mutableMapOf<String, Long>()
-        for (stat in rangeStats) {
-            val seconds = stat.totalTimeInForeground / 1000L
-            if (seconds <= 0) continue
-            totalByPackage[stat.packageName] = (totalByPackage[stat.packageName] ?: 0L) + seconds
+        val totalByPackage: Map<String, Long> = when (range) {
+            UsageRange.Last7Days, UsageRange.Last30Days -> {
+                val rangeStats = usageStatsManager?.queryUsageStats(
+                    UsageStatsManager.INTERVAL_DAILY,
+                    rangeStart,
+                    rangeEnd,
+                ).orEmpty()
+                val byPackage = mutableMapOf<String, Long>()
+                for (stat in rangeStats) {
+                    val seconds = stat.totalTimeInForeground / 1000L
+                    if (seconds <= 0) continue
+                    byPackage[stat.packageName] = (byPackage[stat.packageName] ?: 0L) + seconds
+                }
+                byPackage
+            }
+            else -> {
+                // Lookback 24 jam agar sesi yang berjalan lintas batas awal tetap terdeteksi.
+                val queryStart = (rangeStart - 24 * 3600_000L).coerceAtLeast(0L)
+                val samples = mutableListOf<UsageEventSample>()
+                val events = usageStatsManager?.queryEvents(queryStart, rangeEnd)
+                if (events != null) {
+                    val event = UsageEvents.Event()
+                    while (events.hasNextEvent()) {
+                        events.getNextEvent(event)
+                        val pkg = event.packageName ?: continue
+                        val type = when (event.eventType) {
+                            UsageEvents.Event.ACTIVITY_RESUMED -> UsageStatsLogic.EVENT_RESUMED
+                            UsageEvents.Event.ACTIVITY_PAUSED,
+                            UsageEvents.Event.ACTIVITY_STOPPED,
+                            -> UsageStatsLogic.EVENT_PAUSED_OR_STOPPED
+                            else -> continue
+                        }
+                        samples += UsageEventSample(pkg, type, event.timeStamp)
+                    }
+                }
+                UsageStatsLogic.foregroundSeconds(samples, rangeStart, rangeEnd)
+            }
         }
+
         val entries = totalByPackage.map { (pkg, seconds) -> PackageSeconds(pkg, seconds) }
         val totalSeconds = entries.sumOf { it.totalSeconds }
         val (top, othersSeconds) = UsageStatsLogic.topApps(entries, TOP_LIMIT)

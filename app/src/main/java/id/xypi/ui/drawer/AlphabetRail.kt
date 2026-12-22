@@ -53,8 +53,9 @@ private val RailTouchPadding = 24.dp
 private val RailInactiveAlpha = 0.45f
 private val RailCircleSize = 36.dp
 private val RailActiveScale = 1.3f
-private val RailMaxBulge = 28.dp
-private const val RailWaveSigmaRows = 3f
+private val RailMaxBulge = 44.dp
+private val RailEdgeInset = 6.dp
+private const val RailWaveSigmaRows = 4f
 
 // Indeks huruf dari posisi Y: tiap huruf memiliki pita setinggi totalHeight / letterCount.
 internal fun railLetterIndexForOffset(offsetY: Float, totalHeight: Float, letterCount: Int): Int {
@@ -158,7 +159,11 @@ fun AlphabetRail(
                         dragIndex = null
                     },
                 )
-            },
+            }
+            .padding(
+                start = if (side == AlphabetRailSide.Left) RailEdgeInset else 0.dp,
+                end = if (side == AlphabetRailSide.Right) RailEdgeInset else 0.dp,
+            ),
     ) {
         Column(
             modifier = Modifier
@@ -169,6 +174,14 @@ fun AlphabetRail(
                 val isActiveLetter = railActive && index == activeIndex
                 val centerY = index * rowHeightPx + rowHeightPx / 2f
                 val letterScale = if (isActiveLetter) RailActiveScale else 1f
+                val bulge = if (dragY != null && animationsEnabled) {
+                    val delta = centerY - dragY!!
+                    val distance = (maxBulgePx * exp(-(delta * delta) / (2f * sigmaPx * sigmaPx)))
+                        .coerceIn(0f, maxBulgePx)
+                    inwardSign * distance
+                } else {
+                    0f
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -178,6 +191,12 @@ fun AlphabetRail(
                 ) {
                     Box(
                         modifier = Modifier
+                            .graphicsLayer {
+                                translationX = bulge
+                                scaleX = letterScale
+                                scaleY = letterScale
+                                transformOrigin = TransformOrigin.Center
+                            }
                             .requiredSize(RailCircleSize)
                             .then(
                                 if (isActiveLetter) {
@@ -189,17 +208,7 @@ fun AlphabetRail(
                                 } else {
                                     Modifier
                                 },
-                            )
-                            .graphicsLayer {
-                                val fingerY = dragY
-                                translationX = if (fingerY != null && animationsEnabled) {
-                                    val delta = centerY - fingerY
-                                    inwardSign * maxBulgePx *
-                                        exp(-(delta * delta) / (2f * sigmaPx * sigmaPx))
-                                } else {
-                                    0f
-                                }
-                            },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -214,11 +223,6 @@ fun AlphabetRail(
                             },
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = letterScale
-                                scaleY = letterScale
-                                transformOrigin = TransformOrigin.Center
-                            },
                         )
                     }
                 }

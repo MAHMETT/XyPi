@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -120,6 +121,8 @@ class MainActivity : ComponentActivity() {
                 }
 
                 XypiFontScaleProvider(settings.fontSize) {
+                // BackHandler kosong menelan back di akar launcher agar tidak finish lalu diluncurkan ulang sistem (kedip close/open).
+                BackHandler(enabled = true) { }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AppDrawerScreen(
                         apps = visibleApps,

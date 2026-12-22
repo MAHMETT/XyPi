@@ -3,6 +3,7 @@ package id.xypi.ui.pause
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.DisposableEffect
@@ -58,19 +59,21 @@ class BlockOverlayActivity : ComponentActivity() {
                 DisposableEffect(dailyUsageRepository) {
                     onDispose { dailyUsageRepository.close() }
                 }
+                val leaveOverlay: () -> Unit = {
+                    startActivity(
+                        Intent(this@BlockOverlayActivity, MainActivity::class.java).addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                        ),
+                    )
+                    finish()
+                }
+                BackHandler { leaveOverlay() }
                 BlockScreen(
                     appLabel = appLabel,
                     usedMinutes = usedMinutes,
                     limitMinutes = limitMinutes,
                     bonusAvailable = bonusAvailable,
-                    onBack = {
-                        startActivity(
-                            Intent(this, MainActivity::class.java).addFlags(
-                                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP,
-                            ),
-                        )
-                        finish()
-                    },
+                    onBack = leaveOverlay,
                     onAddFiveMinutes = {
                         lifecycleScope.launch {
                             val granted = dailyUsageRepository.consumeBonus(packageName)

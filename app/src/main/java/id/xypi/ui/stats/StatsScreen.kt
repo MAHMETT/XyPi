@@ -3,11 +3,9 @@ package id.xypi.ui.stats
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,11 +22,22 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +46,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -83,18 +94,15 @@ fun StatsScreen(
             .verticalScroll(rememberScrollState())
             .padding(start = 32.dp, top = 32.dp, end = 32.dp, bottom = 32.dp),
     ) {
-        TextButton(
+        IconButton(
             onClick = onBack,
-            contentPadding = PaddingValues(0.dp),
-            colors = ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onBackground,
-            ),
-            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+            modifier = Modifier.size(48.dp),
         ) {
-            Text(
-                text = stringResource(R.string.limit_back),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+            Icon(
+                imageVector = Icons.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.limit_back),
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(24.dp),
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -169,8 +177,14 @@ private fun StatsContent(
     fun segmentColor(rank: Int): Color =
         if (rank == 0) onBackground else onSurfaceVariant.copy(alpha = segmentAlpha(rank))
 
+    RangeSelector(
+        range = range,
+        onRangeSelected = onRangeSelected,
+    )
+    Spacer(Modifier.height(24.dp))
+
     Text(
-        text = stringResource(R.string.stats_today_total),
+        text = stringResource(R.string.stats_total_label),
         style = MaterialTheme.typography.bodyLarge,
         color = onSurfaceVariant,
     )
@@ -217,44 +231,6 @@ private fun StatsContent(
                     text = day.date.dayOfMonth.toString(),
                     style = MaterialTheme.typography.labelSmall,
                     color = onSurfaceVariant,
-                )
-            }
-        }
-    }
-    Spacer(Modifier.height(24.dp))
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        listOf(
-            UsageRange.Today to R.string.stats_range_today,
-            UsageRange.Week to R.string.stats_range_week,
-            UsageRange.Month to R.string.stats_range_month,
-        ).forEach { (option, labelRes) ->
-            val selected = option == range
-            Column(
-                modifier = Modifier
-                    .width(IntrinsicSize.Max)
-                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .clickable { onRangeSelected(option) }
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.Start,
-            ) {
-                Text(
-                    text = stringResource(labelRes),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = if (selected) onBackground else onSurfaceVariant,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(if (selected) onBackground else Color.Transparent),
                 )
             }
         }
@@ -330,6 +306,90 @@ private fun StatsContent(
             seconds = otherSeconds,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+private fun rangeLabelRes(range: UsageRange): Int = when (range) {
+    UsageRange.Last1Hour -> R.string.stats_range_last_1h
+    UsageRange.Last3Hours -> R.string.stats_range_last_3h
+    UsageRange.Last12Hours -> R.string.stats_range_last_12h
+    UsageRange.Last24Hours -> R.string.stats_range_last_24h
+    UsageRange.Yesterday -> R.string.stats_range_yesterday
+    UsageRange.Last7Days -> R.string.stats_range_week
+    UsageRange.Last30Days -> R.string.stats_range_month
+}
+
+@Composable
+private fun RangeSelector(
+    range: UsageRange,
+    onRangeSelected: (UsageRange) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable(role = Role.Button) { expanded = true }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.stats_range_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(rangeLabelRes(range)),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = onBackground,
+                )
+            }
+            Icon(
+                imageVector = Icons.Filled.ArrowDropDown,
+                contentDescription = null,
+                tint = onBackground,
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            UsageRange.entries.forEach { option ->
+                val selected = option == range
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(rangeLabelRes(option)),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = onBackground,
+                        )
+                    },
+                    trailingIcon = if (selected) {
+                        {
+                            Text(
+                                text = stringResource(R.string.status_active),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = onBackground,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        expanded = false
+                        onRangeSelected(option)
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                )
+            }
+        }
     }
 }
 
@@ -518,7 +578,7 @@ private fun StatsPreviewContent(
             hasUsagePermission = hasUsagePermission,
             loading = false,
             summary = if (hasUsagePermission) PreviewSummary else null,
-            range = UsageRange.Today,
+            range = UsageRange.Last24Hours,
             disturbingPercent = if (hasUsagePermission) {
                 UsageStatsLogic.disturbingPercent(
                     PreviewSummary.disturbingSeconds,

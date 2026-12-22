@@ -1,12 +1,12 @@
 package id.xypi.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,13 +16,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -81,6 +84,10 @@ fun SettingsScreen(
 ) {
     var page by remember { mutableStateOf(SettingsPage.Menu) }
     var limitEntry by remember { mutableStateOf<AppEntry?>(null) }
+
+    BackHandler(enabled = page != SettingsPage.Menu) {
+        page = SettingsPage.Menu
+    }
 
     SettingsContent(
         page = page,
@@ -162,7 +169,7 @@ private fun SettingsContent(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 32.dp, top = 32.dp, end = 32.dp, bottom = 32.dp),
         ) {
-            TextButton(
+            IconButton(
                 onClick = {
                     if (page == SettingsPage.Menu) {
                         onBack()
@@ -170,16 +177,13 @@ private fun SettingsContent(
                         onPageChange(SettingsPage.Menu)
                     }
                 },
-                contentPadding = PaddingValues(0.dp),
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.onBackground,
-                ),
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                modifier = Modifier.size(48.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.limit_back),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
+                Icon(
+                    imageVector = Icons.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.limit_back),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(24.dp),
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -460,8 +464,8 @@ private fun FontSizePage(
     val selectedOption = fontSize
     CompositionLocalProvider(
         LocalDensity provides Density(
-            density = density.density,
-            fontScale = density.fontScale * (selectedOption.factor / fontSize.factor),
+            density = density.density * (selectedOption.factor / fontSize.factor),
+            fontScale = density.fontScale,
         ),
     ) {
         Column(modifier = Modifier.padding(vertical = 8.dp)) {

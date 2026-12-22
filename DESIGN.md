@@ -68,7 +68,7 @@ Sesi berakhir: modal yang sama di atas aplikasi berisi "Perpanjang" dan "Keluar"
 ## Rel huruf (direvisi 22 Des 2026, keputusan pemilik)
 - Area sentuh selebar 48 dp dan lebih tinggi daripada kelompok hurufnya (padding sentuh 24 dp di atas dan bawah). Huruf kecil (gaya rail kompak 10/14 sp), rapat satu sama lain, dan seluruh kelompoknya di tengah secara vertikal; bukan tersebar dari ujung ke ujung layar.
 - Saat idle rel tidak aktif: semua huruf redup dengan skala normal. Rel hanya aktif ketika ada aksi (drag pada rel atau scroll animasi menuju huruf berjalan).
-- Saat diseret: huruf melengkung mengikuti posisi jari secara interaktif dan intuitif. Seret sampai mentok atas atau bawah tetap memilih huruf pertama/terakhir (seperti Niagara dan Minimalist Phone), walaupun daftar tidak bisa bergeser lebih jauh. Huruf yang sedang digeser dilingkari pada posisi jempol (skala sekitar 1,3x); huruf di sekitarnya bergeser membentuk gelombang melengkung yang mengikuti jarak dari jari.
+- Saat diseret: huruf melengkung mengikuti posisi jari secara interaktif dan intuitif. Lengkungan mengikuti jarak vertikal dari jari (gaussian) dengan batas tegas: geseran ke dalam maksimal 44 dp, tidak pernah lebih. Seret sampai mentok atas atau bawah tetap memilih huruf pertama/terakhir (seperti Niagara dan Minimalist Phone), walaupun daftar tidak bisa bergeser lebih jauh. Huruf yang sedang digeser dilingkari utuh pada posisi jempol (skala sekitar 1,3x, lingkaran ikut bergeser dan tidak terpotong tepi layar).
 - Tidak ada popup huruf terpisah; lingkaran pada rel itu sendiri penanda huruf aktifnya.
 - Daftar bergerak dengan animasi scroll menuju seksi huruf tujuan, ke atas maupun ke bawah.
 - Getar `TextHandleMove` sekali per pergantian huruf.
@@ -84,9 +84,11 @@ Sesi berakhir: modal yang sama di atas aplikasi berisi "Perpanjang" dan "Keluar"
 - **Menu tekan lama:** bottom sheet berisi daftar teks.
 - **Tombol:** teks `title`. Aksi yang dianjurkan diletakkan di atas dan ditebalkan.
 - **Toggle:** kata "Aktif" / "Mati".
-- **Search bar:** garis bawah teks di atas daftar dengan ikon cari di kanan; teks placeholder "Cari aplikasi". Mengetik menyaring daftar menjadi daftar datar hasil pencarian. Bisa dimatikan dari Pengaturan.
+- **Search bar:** garis bawah teks di atas daftar dengan ikon cari di kanan; teks placeholder "Cari aplikasi". Mengetik menyaring daftar menjadi daftar datar hasil pencarian dengan debounce 120 ms agar hardware tidak terbebani keystroke cepat. Bisa dimatikan dari Pengaturan.
+- **Ukuran font:** pengaturan Kecil/Normal/Besar/Sangat besar mengalikan density global, sehingga font, ikon, input, dan tinggi baris daftar semuanya ikut membesar atau mengecil bersama. Halaman pengaturannya menampilkan pratinjau langsung.
+- **Navigasi kembali:** tombol kembali di halaman Pengaturan dan Waktu layar berupa ikon panah kecil icon-only di kiri atas (area sentuh 48 dp), bukan baris teks sebesar judul. Tombol kembali sistem pada subhalaman Pengaturan kembali ke menu Pengaturan.
 - **Pill kanan bawah:** satu wadah melayang berisi dua ikon saja, statistik (batang) dan Pengaturan (gear), untuk membuka halaman Waktu layar dan Pengaturan.
-- **Waktu layar (anti brainrot):** total hari ini, tren 7 hari sebagai bar vertikal, tab Hari ini/7 hari/30 hari, aplikasi paling dipakai (donut monokrom grayscale + daftar), dan porsi pengganggu vs lainnya sebagai busur setengah lingkaran. Semua angka dari UsageStats di perangkat, tanpa gradasi.
+- **Waktu layar (anti brainrot):** total pada rentang terpilih, tren 7 hari sebagai bar vertikal, aplikasi paling dipakai (donut monokrom grayscale + daftar), dan porsi pengganggu vs lainnya sebagai busur setengah lingkaran. Rentang dipilih lewat dropdown dinamis: 1 jam terakhir, 3 jam terakhir, 12 jam terakhir, 1 hari terakhir, Kemarin, 7 hari, dan 30 hari. Rentang di bawah satu hari dan Kemarin dihitung dari event foreground (akurat per detik), rentang hari dihitung dari bucket harian UsageStats. Semua angka dari UsageStats di perangkat, tanpa gradasi.
 
 ## Teks antarmuka
 | Situasi | Teks |

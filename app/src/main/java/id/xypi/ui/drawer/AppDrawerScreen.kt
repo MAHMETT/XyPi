@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import id.xypi.data.AppListLogic
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal const val FAVORITES_SECTION_KEY = "★"
@@ -113,7 +115,12 @@ fun AppDrawerScreen(
         }
     }
     var query by remember { mutableStateOf("") }
-    val effectiveQuery = if (showSearchBar) query else ""
+    var appliedQuery by remember { mutableStateOf("") }
+    LaunchedEffect(query) {
+        delay(120)
+        appliedQuery = query
+    }
+    val effectiveQuery = if (showSearchBar) appliedQuery else ""
     val searching = effectiveQuery.isNotBlank()
     val searchResults = remember(apps, customLabels, effectiveQuery) {
         if (effectiveQuery.isBlank()) {
@@ -122,6 +129,8 @@ fun AppDrawerScreen(
             AppListLogic.searchApps(apps, effectiveQuery, customLabels)
         }
     }
+    val listStartPadding = if (railSide == AlphabetRailSide.Left) 80.dp else 32.dp
+    val listEndPadding = if (railSide == AlphabetRailSide.Right) 80.dp else 32.dp
     val container = modifier
         .fillMaxSize()
         .background(MaterialTheme.colorScheme.background)
@@ -161,7 +170,11 @@ fun AppDrawerScreen(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 96.dp),
+                        contentPadding = PaddingValues(
+                            start = listStartPadding,
+                            end = listEndPadding,
+                            bottom = 96.dp,
+                        ),
                     ) {
                         items(searchResults) { entry ->
                             AppRow(
@@ -178,7 +191,11 @@ fun AppDrawerScreen(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
                         // Ruang bawah menghindari baris terakhir tertutup pill.
-                        contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 96.dp),
+                        contentPadding = PaddingValues(
+                            start = listStartPadding,
+                            end = listEndPadding,
+                            bottom = 96.dp,
+                        ),
                     ) {
                         sections.forEach { section ->
                             item(key = "section-${section.key}") {

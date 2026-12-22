@@ -70,9 +70,10 @@ fun XypiFontScaleProvider(
 ) {
     val density = LocalDensity.current
     CompositionLocalProvider(
+        // Skala density agar dp dan sp ikut membesar: ikon, input, dan tinggi baris mengikuti Ukuran font.
         LocalDensity provides Density(
-            density = density.density,
-            fontScale = density.fontScale * option.factor,
+            density = density.density * option.factor,
+            fontScale = density.fontScale,
         ),
         content = content,
     )

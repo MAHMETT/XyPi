@@ -44,7 +44,7 @@ class StatsActivity : ComponentActivity() {
                     var hasUsagePermission by remember {
                         mutableStateOf(context.hasUsageAccessPermission())
                     }
-                    var range by remember { mutableStateOf(UsageRange.Today) }
+                    var range by remember { mutableStateOf(UsageRange.Last24Hours) }
                     var summary by remember { mutableStateOf<UsageStatsSummary?>(null) }
                     var loading by remember { mutableStateOf(false) }
 
