@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">xypi</string>
+    <string name="app_wordmark">XyPi</string>
     <string name="home_favorites_empty">Tekan lama aplikasi untuk menambah favorit.</string>
     <string name="drawer_empty">Tidak ada aplikasi.</string>
     <string name="drawer_favorites_title">Favorit</string>

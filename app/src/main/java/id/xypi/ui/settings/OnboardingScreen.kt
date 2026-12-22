@@ -32,7 +32,9 @@ import id.xypi.ui.components.SectionTitle
 import id.xypi.ui.components.StateMessage
 import id.xypi.ui.components.TextAction
 import id.xypi.ui.components.TextRow
+import id.xypi.ui.components.XypiMark
 import id.xypi.ui.components.XypiScaffold
+import id.xypi.ui.components.XypiWordmark
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
 
@@ -194,6 +196,10 @@ private fun DefaultStep(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
     ) {
+        XypiMark(tileSize = 96.dp)
+        Spacer(Modifier.height(Space.sm))
+        XypiWordmark()
+        Spacer(Modifier.height(Space.lg))
         SectionTitle(text = stringResource(R.string.onboarding_default_title))
         Spacer(Modifier.height(Space.sm))
         NoteText(text = stringResource(R.string.onboarding_default_body))
@@ -378,6 +384,14 @@ private fun OnboardingPreviewContent(
 @Composable
 private fun OnboardingPreviewLightDefault() {
     XypiTheme(darkTheme = false) {
+        OnboardingPreviewContent(step = 0)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun OnboardingPreviewDarkDefault() {
+    XypiTheme(darkTheme = true) {
         OnboardingPreviewContent(step = 0)
     }
 }

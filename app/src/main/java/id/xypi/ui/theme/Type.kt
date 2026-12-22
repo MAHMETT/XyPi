@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import id.xypi.R
 
@@ -13,6 +14,16 @@ internal val Atkinson = FontFamily(
     Font(R.font.atkinson_hyperlegible_next_family, FontWeight.Light),
     Font(R.font.atkinson_hyperlegible_next_family, FontWeight.Normal),
     Font(R.font.atkinson_hyperlegible_next_family, FontWeight.SemiBold),
+)
+
+internal val Outfit = FontFamily(Font(R.font.outfit_light, FontWeight.Light))
+
+internal val XypiWordmarkStyle = TextStyle(
+    fontFamily = Outfit,
+    fontWeight = FontWeight.Light,
+    fontSize = 20.sp,
+    lineHeight = 24.sp,
+    letterSpacing = 0.18.em,
 )
 
 internal val XypiTypography = Typography(
