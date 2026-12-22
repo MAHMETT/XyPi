@@ -25,18 +25,11 @@ import androidx.compose.ui.unit.dp
 import id.xypi.R
 import id.xypi.ui.theme.XypiTheme
 
-enum class BlockShowMode { DailyLimit, SessionExpired }
-
 @Composable
 fun BlockScreen(
     appLabel: String,
-    usedMinutes: Int,
-    limitMinutes: Int,
-    bonusAvailable: Boolean,
-    onBack: () -> Unit,
-    onAddFiveMinutes: () -> Unit,
     onExtend: () -> Unit,
-    mode: BlockShowMode,
+    onExit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -53,43 +46,20 @@ fun BlockScreen(
             color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(Modifier.height(8.dp))
-        if (mode == BlockShowMode.SessionExpired) {
-            Text(
-                text = stringResource(R.string.session_expired_body),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(32.dp))
-            BlockActionButton(
-                label = stringResource(R.string.session_extend),
-                onClick = onExtend,
-            )
-            BlockActionButton(
-                label = stringResource(R.string.session_exit),
-                onClick = onBack,
-            )
-        } else {
-            Text(
-                text = stringResource(
-                    R.string.limit_overlay_progress,
-                    usedMinutes,
-                    limitMinutes,
-                ),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(32.dp))
-            BlockActionButton(
-                label = stringResource(R.string.limit_back),
-                onClick = onBack,
-            )
-            if (bonusAvailable) {
-                BlockActionButton(
-                    label = stringResource(R.string.limit_add_five),
-                    onClick = onAddFiveMinutes,
-                )
-            }
-        }
+        Text(
+            text = stringResource(R.string.session_expired_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(32.dp))
+        BlockActionButton(
+            label = stringResource(R.string.session_extend),
+            onClick = onExtend,
+        )
+        BlockActionButton(
+            label = stringResource(R.string.session_exit),
+            onClick = onExit,
+        )
     }
 }
 
@@ -114,104 +84,31 @@ private fun BlockActionButton(
     }
 }
 
+@Composable
+private fun BlockScreenPreviewContent(darkTheme: Boolean) {
+    XypiTheme(darkTheme = darkTheme) {
+        BlockScreen(
+            appLabel = "Instagram",
+            onExtend = {},
+            onExit = {},
+        )
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun BlockScreenPreview() {
-    XypiTheme(darkTheme = false) {
-        BlockScreen(
-            appLabel = "Instagram",
-            usedMinutes = 30,
-            limitMinutes = 30,
-            bonusAvailable = true,
-            onBack = {},
-            onAddFiveMinutes = {},
-            onExtend = {},
-            mode = BlockShowMode.DailyLimit,
-        )
-    }
+    BlockScreenPreviewContent(darkTheme = false)
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun BlockScreenPreviewDark() {
-    XypiTheme(darkTheme = true) {
-        BlockScreen(
-            appLabel = "Instagram",
-            usedMinutes = 30,
-            limitMinutes = 30,
-            bonusAvailable = true,
-            onBack = {},
-            onAddFiveMinutes = {},
-            onExtend = {},
-            mode = BlockShowMode.DailyLimit,
-        )
-    }
+    BlockScreenPreviewContent(darkTheme = true)
 }
 
 @Preview(showBackground = true, fontScale = 2f)
 @Composable
 private fun BlockScreenPreviewLargeFont() {
-    XypiTheme(darkTheme = false) {
-        BlockScreen(
-            appLabel = "Instagram",
-            usedMinutes = 30,
-            limitMinutes = 30,
-            bonusAvailable = true,
-            onBack = {},
-            onAddFiveMinutes = {},
-            onExtend = {},
-            mode = BlockShowMode.DailyLimit,
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun BlockScreenPreviewBonusUsed() {
-    XypiTheme(darkTheme = false) {
-        BlockScreen(
-            appLabel = "Instagram",
-            usedMinutes = 35,
-            limitMinutes = 30,
-            bonusAvailable = false,
-            onBack = {},
-            onAddFiveMinutes = {},
-            onExtend = {},
-            mode = BlockShowMode.DailyLimit,
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun BlockScreenPreviewSessionExpired() {
-    XypiTheme(darkTheme = false) {
-        BlockScreen(
-            appLabel = "Instagram",
-            usedMinutes = 0,
-            limitMinutes = 0,
-            bonusAvailable = false,
-            onBack = {},
-            onAddFiveMinutes = {},
-            onExtend = {},
-            mode = BlockShowMode.SessionExpired,
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun BlockScreenPreviewSessionExpiredDark() {
-    XypiTheme(darkTheme = true) {
-        BlockScreen(
-            appLabel = "Instagram",
-            usedMinutes = 0,
-            limitMinutes = 0,
-            bonusAvailable = false,
-            onBack = {},
-            onAddFiveMinutes = {},
-            onExtend = {},
-            mode = BlockShowMode.SessionExpired,
-        )
-    }
+    BlockScreenPreviewContent(darkTheme = false)
 }

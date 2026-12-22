@@ -91,8 +91,7 @@ class SettingsActivity : ComponentActivity() {
                     serviceRunning = serviceRunning,
                     apps = visibleApps,
                     hiddenApps = hiddenApps,
-                    limits = settings.limits,
-                    pauseDurationSeconds = settings.pauseDurationSeconds,
+                    disturbingKeys = settings.disturbingKeys,
                     railSide = if (settings.railSide == "left") {
                         AlphabetRailSide.Left
                     } else {
@@ -126,11 +125,8 @@ class SettingsActivity : ComponentActivity() {
                             serviceRunning = true
                         }
                     },
-                    onSetLimit = { pkg, minutes ->
-                        lifecycleScope.launch { preferences.setLimitMinutes(pkg, minutes) }
-                    },
-                    onSetPauseDuration = { seconds ->
-                        lifecycleScope.launch { preferences.setPauseDurationSeconds(seconds) }
+                    onToggleLimitActive = { entry ->
+                        lifecycleScope.launch { preferences.toggleDisturbing(entry) }
                     },
                     onRailSideChange = { side ->
                         lifecycleScope.launch {

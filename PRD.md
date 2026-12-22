@@ -47,13 +47,12 @@ Mahasiswa sering membuka HP tanpa tujuan, lalu tertahan di video pendek atau med
 - [ ] "Tidak jadi" selalu tersedia. Pilihan durasi langsung membuka aplikasi dengan izin sesi hingga durasi itu berakhir; sesi yang masih aktif membuat aplikasi bisa dibuka lagi tanpa modal sampai habis.
 - [ ] Berlaku juga bila aplikasi dibuka lewat notifikasi atau Recents (ditegakkan service).
 - [ ] Saat sesi berakhir ketika aplikasi sedang dipakai, modal dua pilihan muncul di atas aplikasi: "Perpanjang" (membuka modal pilihan durasi yang sama) dan "Keluar" (kembali ke launcher).
-- [ ] Batas harian F4 tetap plafon keras terpisah dan didahulukan atas sesi.
+- [ ] Di Pengaturan, halaman "Batas aplikasi" hanya berisi toggle aktif/tidak per aplikasi (tanpa pemilih menit), dan pengaturan jeda sadar berada di dalamnya sebagai satu alur yang sama: aplikasi aktif membuka modal sesi di atas.
+- [ ] Tidak ada lagi halaman Jeda terpisah dan tidak ada hitung mundur detik.
 
-### F4. Batas waktu harian
-- [ ] Batas per aplikasi: 15/30/60 menit atau kustom; reset tengah malam waktu lokal.
-- [ ] Saat habis (termasuk ketika sedang dipakai), muncul layar blokir dalam ≤ 5 detik.
-- [ ] Juga berlaku jika dibuka lewat notifikasi atau Recents.
-- [ ] "Tambah 5 menit" maksimal 1 kali per aplikasi per hari.
+### F4. Batas waktu harian (digantikan sesi, 22 Des 2026)
+- [ ] Batas menit harian per aplikasi (15/30/60/kustom, reset tengah malam, "Tambah 5 menit") **digantikan** oleh sistem sesi F3 sebagai satu satunya penegakan. Keputusan pemilik: pengguna dapat memperpanjang sesi berulang kali lewat modal Perpanjang.
+- [ ] Data batas harian lama dibiarkan dormant di penyimpanan dan tidak lagi ditegakkan.
 - [ ] Jika izin dicabut atau layanan dimatikan sistem, pengguna diberi tahu dengan jelas.
 - [ ] Telepon, kontak darurat, Pengaturan, dan launcher ini tidak bisa diblokir.
 

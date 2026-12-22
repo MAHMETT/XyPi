@@ -20,9 +20,6 @@ import androidx.core.app.NotificationCompat
 import id.xypi.MainActivity
 import id.xypi.R
 import id.xypi.data.AppPreferencesRepository
-import id.xypi.data.DailyLimitLogic
-import id.xypi.data.DailyUsageRepository
-import id.xypi.data.DailyUsageState
 import id.xypi.data.SessionExpiryLogic
 import id.xypi.data.SessionRepository
 import id.xypi.data.UserAppSettings
@@ -41,15 +38,11 @@ import kotlinx.coroutines.launch
 class LimitService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var preferencesRepository: AppPreferencesRepository
-    private lateinit var usageRepository: DailyUsageRepository
     private lateinit var sessionRepository: SessionRepository
     private val labelCache = mutableMapOf<String, String>()
 
     @Volatile
     private var settings: UserAppSettings = UserAppSettings()
-
-    @Volatile
-    private var todayState: DailyUsageState = DailyUsageState("")
 
     @Volatile
     private var sessions: Map<String, Long> = emptyMap()
@@ -60,7 +53,6 @@ class LimitService : Service() {
         super.onCreate()
         isRunning = true
         preferencesRepository = AppPreferencesRepository(this)
-        usageRepository = DailyUsageRepository(this)
         sessionRepository = SessionRepository(this)
         defaultDialerPackage = try {
             getSystemService(TelecomManager::class.java)?.defaultDialerPackage
@@ -94,9 +86,6 @@ class LimitService : Service() {
             preferencesRepository.settings.collect { settings = it }
         }
         scope.launch {
-            usageRepository.todayState.collect { todayState = it }
-        }
-        scope.launch {
             sessionRepository.sessions.collect { sessions = it }
         }
 
@@ -104,39 +93,22 @@ class LimitService : Service() {
             var permissionMissing: Boolean? = null
             var screenOff = false
             var lastForeground: String? = null
-            var shownForPackage: String? = null
             var shownSessionForPackage: String? = null
             var pollCount = 0
-            val pendingByPackage = mutableMapOf<String, Long>()
-            var lastPollAt = System.currentTimeMillis()
-
-            suspend fun flushPending() {
-                if (pendingByPackage.isEmpty()) return
-                val delta = pendingByPackage.toMap()
-                pendingByPackage.clear()
-                try {
-                    usageRepository.addUsedSeconds(delta)
-                } catch (e: Exception) {
-                    appendLog(this@LimitService, "FLUSH_FAIL ${e.message}")
-                }
-            }
 
             while (isActive) {
                 pollCount++
                 val now = System.currentTimeMillis()
 
                 if (!hasUsageAccess()) {
-                    flushPending()
-                    lastPollAt = now
                     if (permissionMissing != true) {
                         appendLog(this@LimitService, "USAGE_PERMISSION_MISSING")
                         notify(R.string.limit_notification_no_permission)
                         permissionMissing = true
                     }
-                    shownForPackage = null
                     shownSessionForPackage = null
                     lastForeground = null
-                    heartbeat(pollCount, null, false, 0L)
+                    heartbeat(pollCount, null, false)
                     delay(POLL_MS)
                     continue
                 }
@@ -147,16 +119,13 @@ class LimitService : Service() {
 
                 val interactive = getSystemService(PowerManager::class.java).isInteractive
                 if (!interactive) {
-                    flushPending()
-                    lastPollAt = now
                     if (!screenOff) {
                         appendLog(this@LimitService, "SCREEN_OFF")
                         screenOff = true
                     }
-                    shownForPackage = null
                     shownSessionForPackage = null
                     lastForeground = null
-                    heartbeat(pollCount, null, true, 0L)
+                    heartbeat(pollCount, null, true)
                     delay(POLL_MS)
                     continue
                 }
@@ -164,87 +133,39 @@ class LimitService : Service() {
 
                 val current = readForeground(now)
                 if (current != lastForeground) {
-                    flushPending()
                     appendLog(this@LimitService, "FOREGROUND ${current ?: "null"}")
-                    shownForPackage = null
                     shownSessionForPackage = null
                     lastForeground = current
                 }
 
-                if (current != null && !exemptPackage(current) && settings.limits.containsKey(current)) {
-                    val deltaSec = ((now - lastPollAt) / 1000).coerceIn(0L, 10L)
-                    if (deltaSec > 0) {
-                        pendingByPackage[current] = (pendingByPackage[current] ?: 0L) + deltaSec
-                    }
-                }
-
-                if (pollCount % 15 == 0) {
-                    flushPending()
-                }
-
-                if (current != null && !exemptPackage(current)) {
-                    val usedSec = (todayState.usedSecondsByPackage[current] ?: 0L) +
-                        (pendingByPackage[current] ?: 0L)
-                    val limit = settings.limits[current]
-                    val bonusUsed = current in todayState.bonusUsedPackages
-                    if (DailyLimitLogic.shouldBlock(usedSec, limit, bonusUsed)) {
-                        if (shownForPackage != current) {
-                            flushPending()
-                            shownForPackage = current
-                            val label = labelFor(current)
-                            val limitMinutes = DailyLimitLogic.effectiveLimitMinutes(limit, bonusUsed)!!
-                            appendLog(
+                if (current != null && !exemptPackage(current) && isDisturbing(current) &&
+                    shownSessionForPackage != current
+                ) {
+                    val expiry = sessions[current]
+                    if (!SessionExpiryLogic.isActive(expiry, now)) {
+                        shownSessionForPackage = current
+                        val label = labelFor(current)
+                        val reason = if (expiry == null) "belumAda" else "berakhir"
+                        appendLog(
+                            this@LimitService,
+                            "SESSION_REQUIRED pkg=$current label=$label alasan=$reason",
+                        )
+                        try {
+                            val intent = Intent(
                                 this@LimitService,
-                                "OVERLAY_REQUEST pkg=$current label=$label usedSec=$usedSec " +
-                                    "limitMin=$limitMinutes bonus=$bonusUsed",
+                                BlockOverlayActivity::class.java,
                             )
-                            try {
-                                val intent = Intent(this@LimitService, BlockOverlayActivity::class.java)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                                    .putExtra(BlockOverlayActivity.EXTRA_MODE, "daily")
-                                    .putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, current)
-                                    .putExtra(BlockOverlayActivity.EXTRA_APP_LABEL, label)
-                                    .putExtra(BlockOverlayActivity.EXTRA_USED_MINUTES, (usedSec / 60).toInt())
-                                    .putExtra(BlockOverlayActivity.EXTRA_LIMIT_MINUTES, limitMinutes)
-                                    .putExtra(BlockOverlayActivity.EXTRA_BONUS_AVAILABLE, !bonusUsed)
-                                startActivity(intent)
-                            } catch (e: Exception) {
-                                appendLog(this@LimitService, "OVERLAY_FAIL ${e.message}")
-                            }
-                        }
-                    } else if (isDisturbing(current) && shownSessionForPackage != current) {
-                        val expiry = sessions[current]
-                        if (!SessionExpiryLogic.isActive(expiry, now)) {
-                            flushPending()
-                            shownSessionForPackage = current
-                            val label = labelFor(current)
-                            val reason = if (expiry == null) "belumAda" else "berakhir"
-                            appendLog(
-                                this@LimitService,
-                                "SESSION_REQUIRED pkg=$current label=$label alasan=$reason",
-                            )
-                            try {
-                                val intent = Intent(
-                                    this@LimitService,
-                                    BlockOverlayActivity::class.java,
-                                )
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                                    .putExtra(BlockOverlayActivity.EXTRA_MODE, "session")
-                                    .putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, current)
-                                    .putExtra(BlockOverlayActivity.EXTRA_APP_LABEL, label)
-                                startActivity(intent)
-                            } catch (e: Exception) {
-                                appendLog(this@LimitService, "OVERLAY_FAIL ${e.message}")
-                            }
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                .putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, current)
+                                .putExtra(BlockOverlayActivity.EXTRA_APP_LABEL, label)
+                            startActivity(intent)
+                        } catch (e: Exception) {
+                            appendLog(this@LimitService, "OVERLAY_FAIL ${e.message}")
                         }
                     }
                 }
 
-                val usedNow = current?.let {
-                    (todayState.usedSecondsByPackage[it] ?: 0L) + (pendingByPackage[it] ?: 0L)
-                } ?: 0L
-                heartbeat(pollCount, current, true, usedNow)
-                lastPollAt = now
+                heartbeat(pollCount, current, true)
                 delay(POLL_MS)
             }
         }
@@ -283,7 +204,6 @@ class LimitService : Service() {
         isRunning = false
         scope.cancel()
         preferencesRepository.close()
-        usageRepository.close()
         sessionRepository.close()
         appendLog(this, "SERVICE_STOPPED")
         super.onDestroy()
@@ -291,11 +211,11 @@ class LimitService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun heartbeat(pollCount: Int, foreground: String?, usage: Boolean, usedSec: Long) {
+    private fun heartbeat(pollCount: Int, foreground: String?, usage: Boolean) {
         if (pollCount % 15 == 0) {
             appendLog(
                 this,
-                "HEARTBEAT foreground=${foreground ?: "null"} usage=$usage usedSec=$usedSec",
+                "HEARTBEAT foreground=${foreground ?: "null"} usage=$usage",
             )
         }
     }

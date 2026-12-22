@@ -28,7 +28,7 @@ Dynamic color Android dimatikan.
 | Gaya | Ukuran / tinggi baris | Bobot |
 |---|---|---|
 | `clock` | 64 / 68 sp | 300 |
-| `app` | 24 / 32 sp | 400 |
+| `app` | 20 / 28 sp | 400 |
 | `title` | 22 / 28 sp | 600 |
 | `body` | 16 / 24 sp | 400 |
 | `meta` | 14 / 20 sp | 400 |

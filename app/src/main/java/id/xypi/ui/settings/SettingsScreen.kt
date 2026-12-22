@@ -48,12 +48,11 @@ import id.xypi.R
 import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
 import id.xypi.data.FontSizeOption
-import id.xypi.data.UserAppSettingsLogic
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 
-private enum class SettingsPage { Menu, Permissions, Limits, Pause, Rail, FontSize, Hidden }
+private enum class SettingsPage { Menu, Permissions, Limits, Rail, FontSize, Hidden }
 
 @Composable
 fun SettingsScreen(
@@ -63,8 +62,7 @@ fun SettingsScreen(
     serviceRunning: Boolean,
     apps: List<AppEntry>,
     hiddenApps: List<AppEntry>,
-    limits: Map<String, Int>,
-    pauseDurationSeconds: Int,
+    disturbingKeys: Set<String>,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
     customLabels: Map<String, String>,
@@ -72,8 +70,7 @@ fun SettingsScreen(
     onOverlayPermissionClick: () -> Unit,
     onNotificationsPermissionClick: () -> Unit,
     onToggleServiceClick: () -> Unit,
-    onSetLimit: (String, Int?) -> Unit,
-    onSetPauseDuration: (Int) -> Unit,
+    onToggleLimitActive: (AppEntry) -> Unit,
     onRailSideChange: (AlphabetRailSide) -> Unit,
     onFontSizeChange: (FontSizeOption) -> Unit,
     onUnhide: (AppEntry) -> Unit,
@@ -83,7 +80,6 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     var page by remember { mutableStateOf(SettingsPage.Menu) }
-    var limitEntry by remember { mutableStateOf<AppEntry?>(null) }
 
     BackHandler(enabled = page != SettingsPage.Menu) {
         page = SettingsPage.Menu
@@ -98,8 +94,7 @@ fun SettingsScreen(
         serviceRunning = serviceRunning,
         apps = apps,
         hiddenApps = hiddenApps,
-        limits = limits,
-        pauseDurationSeconds = pauseDurationSeconds,
+        disturbingKeys = disturbingKeys,
         railSide = railSide,
         fontSize = fontSize,
         customLabels = customLabels,
@@ -107,8 +102,7 @@ fun SettingsScreen(
         onOverlayPermissionClick = onOverlayPermissionClick,
         onNotificationsPermissionClick = onNotificationsPermissionClick,
         onToggleServiceClick = onToggleServiceClick,
-        onLimitClick = { limitEntry = it },
-        onSetPauseDuration = onSetPauseDuration,
+        onToggleLimitActive = onToggleLimitActive,
         onRailSideChange = onRailSideChange,
         onFontSizeChange = onFontSizeChange,
         onUnhide = onUnhide,
@@ -117,18 +111,6 @@ fun SettingsScreen(
         onToggleSearchBar = onToggleSearchBar,
         modifier = modifier,
     )
-
-    limitEntry?.let { entry ->
-        LimitPickerDialog(
-            appLabel = AppListLogic.displayLabel(entry, customLabels),
-            currentMinutes = limits[entry.packageName],
-            onDismiss = { limitEntry = null },
-            onSave = { minutes ->
-                onSetLimit(entry.packageName, minutes)
-                limitEntry = null
-            },
-        )
-    }
 }
 
 @Composable
@@ -141,8 +123,7 @@ private fun SettingsContent(
     serviceRunning: Boolean,
     apps: List<AppEntry>,
     hiddenApps: List<AppEntry>,
-    limits: Map<String, Int>,
-    pauseDurationSeconds: Int,
+    disturbingKeys: Set<String>,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
     customLabels: Map<String, String>,
@@ -150,8 +131,7 @@ private fun SettingsContent(
     onOverlayPermissionClick: () -> Unit,
     onNotificationsPermissionClick: () -> Unit,
     onToggleServiceClick: () -> Unit,
-    onLimitClick: (AppEntry) -> Unit,
-    onSetPauseDuration: (Int) -> Unit,
+    onToggleLimitActive: (AppEntry) -> Unit,
     onRailSideChange: (AlphabetRailSide) -> Unit,
     onFontSizeChange: (FontSizeOption) -> Unit,
     onUnhide: (AppEntry) -> Unit,
@@ -203,9 +183,8 @@ private fun SettingsContent(
                     usageGranted = usageGranted,
                     overlayGranted = overlayGranted,
                     notificationsGranted = notificationsGranted,
-                    limitsCount = limits.size,
+                    limitsCount = disturbingKeys.size,
                     hiddenCount = hiddenApps.size,
-                    pauseDurationSeconds = pauseDurationSeconds,
                     railSide = railSide,
                     fontSize = fontSize,
                     showSearchBar = showSearchBar,
@@ -226,14 +205,9 @@ private fun SettingsContent(
 
                 SettingsPage.Limits -> LimitsPage(
                     apps = apps,
-                    limits = limits,
+                    disturbingKeys = disturbingKeys,
                     customLabels = customLabels,
-                    onLimitClick = onLimitClick,
-                )
-
-                SettingsPage.Pause -> PausePage(
-                    pauseDurationSeconds = pauseDurationSeconds,
-                    onSetPauseDuration = onSetPauseDuration,
+                    onToggleLimitActive = onToggleLimitActive,
                 )
 
                 SettingsPage.Rail -> RailPage(
@@ -260,7 +234,6 @@ private fun pageTitleRes(page: SettingsPage): Int = when (page) {
     SettingsPage.Menu -> R.string.settings_title
     SettingsPage.Permissions -> R.string.settings_permissions_title
     SettingsPage.Limits -> R.string.settings_limits_title
-    SettingsPage.Pause -> R.string.settings_pause_title
     SettingsPage.Rail -> R.string.settings_rail_title
     SettingsPage.FontSize -> R.string.settings_menu_font_size
     SettingsPage.Hidden -> R.string.settings_hidden_title
@@ -273,7 +246,6 @@ private fun MenuPage(
     notificationsGranted: Boolean,
     limitsCount: Int,
     hiddenCount: Int,
-    pauseDurationSeconds: Int,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
     showSearchBar: Boolean,
@@ -290,11 +262,6 @@ private fun MenuPage(
         label = stringResource(R.string.settings_limits_title),
         summary = stringResource(R.string.settings_limits_count, limitsCount),
         onClick = { onPageChange(SettingsPage.Limits) },
-    )
-    MenuRow(
-        label = stringResource(R.string.settings_pause_title),
-        summary = stringResource(R.string.settings_pause_seconds, pauseDurationSeconds),
-        onClick = { onPageChange(SettingsPage.Pause) },
     )
     MenuRow(
         label = stringResource(R.string.settings_rail_title),
@@ -379,43 +346,31 @@ private fun PermissionsPage(
 @Composable
 private fun LimitsPage(
     apps: List<AppEntry>,
-    limits: Map<String, Int>,
+    disturbingKeys: Set<String>,
     customLabels: Map<String, String>,
-    onLimitClick: (AppEntry) -> Unit,
+    onToggleLimitActive: (AppEntry) -> Unit,
 ) {
+    Text(
+        text = stringResource(R.string.settings_limits_intro),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
     if (apps.isEmpty()) {
         MutedText(R.string.drawer_empty)
     } else {
         apps.forEach { entry ->
-            val limitMinutes = limits[entry.packageName]
+            val active = entry.identityKey() in disturbingKeys
             SettingsRow(
                 label = AppListLogic.displayLabel(entry, customLabels),
-                status = if (limitMinutes == null) {
-                    stringResource(R.string.settings_no_limit)
-                } else {
-                    stringResource(R.string.settings_limit_minutes, limitMinutes)
-                },
-                active = limitMinutes != null,
-                onClick = { onLimitClick(entry) },
+                status = stringResource(
+                    if (active) R.string.status_active else R.string.status_inactive,
+                ),
+                active = active,
+                onClick = { onToggleLimitActive(entry) },
                 labelStyle = MaterialTheme.typography.headlineSmall,
             )
         }
-    }
-}
-
-@Composable
-private fun PausePage(
-    pauseDurationSeconds: Int,
-    onSetPauseDuration: (Int) -> Unit,
-) {
-    UserAppSettingsLogic.PAUSE_DURATIONS.forEach { seconds ->
-        val selected = seconds == pauseDurationSeconds
-        SettingsRow(
-            label = stringResource(R.string.settings_pause_seconds, seconds),
-            status = if (selected) stringResource(R.string.status_active) else null,
-            active = selected,
-            onClick = { onSetPauseDuration(seconds) },
-        )
     }
 }
 
@@ -444,6 +399,7 @@ private fun FontSizePage(
     fontSize: FontSizeOption,
     onFontSizeChange: (FontSizeOption) -> Unit,
 ) {
+    var selectedOption by remember(fontSize) { mutableStateOf(fontSize) }
     Text(
         text = stringResource(R.string.settings_font_size_body),
         style = MaterialTheme.typography.bodyMedium,
@@ -451,12 +407,15 @@ private fun FontSizePage(
         modifier = Modifier.padding(bottom = 8.dp),
     )
     FontSizeOption.entries.forEach { option ->
-        val selected = option == fontSize
+        val selected = option == selectedOption
         SettingsRow(
             label = fontSizeLabel(option),
             status = if (selected) stringResource(R.string.status_active) else null,
             active = selected,
-            onClick = { onFontSizeChange(option) },
+            onClick = {
+                selectedOption = option
+                onFontSizeChange(option)
+            },
         )
     }
     Text(
@@ -466,7 +425,6 @@ private fun FontSizePage(
         modifier = Modifier.padding(top = 32.dp, bottom = 8.dp),
     )
     val density = LocalDensity.current
-    val selectedOption = fontSize
     CompositionLocalProvider(
         LocalDensity provides Density(
             density = density.density * (selectedOption.factor / fontSize.factor),
@@ -614,7 +572,7 @@ private fun SettingsRow(
             text = label,
             style = labelStyle ?: MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = if (status == null) Int.MAX_VALUE else 1,
+            maxLines = if (status == null) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -665,8 +623,7 @@ private fun SettingsPreviewContent(
         serviceRunning = true,
         apps = PreviewApps,
         hiddenApps = PreviewHiddenApps,
-        limits = mapOf(PreviewApps[0].packageName to 30),
-        pauseDurationSeconds = 10,
+        disturbingKeys = setOf(PreviewApps[0].identityKey()),
         railSide = AlphabetRailSide.Right,
         fontSize = fontSize,
         customLabels = mapOf(PreviewApps[1].identityKey() to "WhatsApp Bisnis"),
@@ -674,8 +631,7 @@ private fun SettingsPreviewContent(
         onOverlayPermissionClick = {},
         onNotificationsPermissionClick = {},
         onToggleServiceClick = {},
-        onLimitClick = {},
-        onSetPauseDuration = {},
+        onToggleLimitActive = {},
         onRailSideChange = {},
         onFontSizeChange = {},
         onUnhide = {},
@@ -714,4 +670,22 @@ private fun SettingsPreviewDark() {
 @Composable
 private fun SettingsPreviewLargeFont() {
     SettingsPreview(darkTheme = false, page = SettingsPage.Menu, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsPreviewLimitsLight() {
+    SettingsPreview(darkTheme = false, page = SettingsPage.Limits, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsPreviewLimitsDark() {
+    SettingsPreview(darkTheme = true, page = SettingsPage.Limits, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true, fontScale = 2f)
+@Composable
+private fun SettingsPreviewLimitsLargeFont() {
+    SettingsPreview(darkTheme = false, page = SettingsPage.Limits, fontSize = FontSizeOption.Normal)
 }

@@ -28,9 +28,7 @@
     <string name="limit_notification_no_permission">Izin penggunaan belum aktif. Ketuk untuk membuka xypi.</string>
     <string name="limit_stop">Berhenti</string>
     <string name="limit_overlay_body">Waktu %1$s habis.</string>
-    <string name="limit_overlay_progress">%1$d dari %2$d menit</string>
     <string name="limit_back">Kembali</string>
-    <string name="limit_add_five">Tambah 5 menit</string>
     <string name="menu_favorite_add">Tambah favorit</string>
     <string name="menu_favorite_remove">Hapus dari favorit</string>
     <string name="menu_rename">Ganti nama</string>
@@ -73,10 +71,8 @@
     <string name="settings_title">Pengaturan</string>
     <string name="settings_permissions_title">Izin &amp; layanan</string>
     <string name="settings_limits_title">Batas aplikasi</string>
-    <string name="settings_no_limit">Tanpa batas</string>
+    <string name="settings_limits_intro">Aplikasi yang aktif akan menampilkan modal pilihan durasi saat dibuka.</string>
     <string name="settings_limit_minutes">%1$d menit</string>
-    <string name="settings_pause_title">Jeda sadar</string>
-    <string name="settings_pause_seconds">%1$d detik</string>
     <string name="settings_rail_title">Posisi rel huruf</string>
     <string name="settings_rail_right">Kanan</string>
     <string name="settings_rail_left">Kiri</string>
@@ -85,11 +81,6 @@
     <string name="settings_unhide">Tampilkan</string>
     <string name="settings_service_start">Mulai</string>
     <string name="settings_service_inactive">Batas waktu tidak aktif. Ketuk untuk menyalakan lagi.</string>
-    <string name="settings_limit_dialog_title">Batas %1$s</string>
-    <string name="settings_limit_custom_hint">Kustom (menit)</string>
-    <string name="settings_limit_custom_error">Masukkan angka 1–1440.</string>
-    <string name="settings_limit_save">Simpan</string>
-    <string name="settings_limit_cancel">Batal</string>
     <string name="settings_usage_permission">Izin akses penggunaan</string>
     <string name="settings_overlay_permission">Izin tampil di atas aplikasi</string>
     <string name="settings_notifications_permission">Izin notifikasi</string>
