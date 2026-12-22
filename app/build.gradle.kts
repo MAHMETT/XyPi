@@ -26,6 +26,12 @@ android {
     }
 
     buildTypes {
+        // Varian seperti rilis untuk Macrobenchmark: tanpa debuggable, ditandatangani debug agar bisa diinstall.
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

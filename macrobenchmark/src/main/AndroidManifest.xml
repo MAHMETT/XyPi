@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- API 29 perlu legacy storage untuk menulis laporan benchmark ke additionalTestOutputDir. -->
+    <application android:requestLegacyExternalStorage="true" />
+
+    <queries>
+        <package android:name="id.xypi" />
+    </queries>
+</manifest>
