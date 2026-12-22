@@ -24,6 +24,17 @@ android {
     buildFeatures {
         compose = true
     }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
 }
 
 kotlin {
@@ -41,5 +52,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.datastore:datastore-preferences:1.3.0")
     implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     testImplementation("junit:junit:4.13.2")
 }

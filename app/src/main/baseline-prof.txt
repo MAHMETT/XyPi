@@ -1,0 +1,7 @@
+# Baseline profile awal untuk jalur startup. Profil lengkap di-generate dari
+# perangkat lewat Macrobenchmark pada pengujian akhir.
+HSLid/xypi/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSLid/xypi/data/AppRepository;->start()V
+HSLid/xypi/data/AppListLogic;->sortedApps(Ljava/util/List;)Ljava/util/List;
+HSLid/xypi/data/AppPreferencesRepository;->getSettings()Lkotlinx/coroutines/flow/StateFlow;
+HSLid/xypi/limit/LimitService;->onCreate()V
