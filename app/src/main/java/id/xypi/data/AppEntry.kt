@@ -6,4 +6,6 @@ data class AppEntry(
     val label: String,
     val profileKey: String,
     val isSystemApp: Boolean = false,
-)
+) {
+    fun identityKey(): String = "$packageName/$className/$profileKey"
+}

@@ -9,10 +9,12 @@ import android.os.Bundle
 import android.os.Process
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,11 +32,18 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import id.xypi.data.AppEntry
+import id.xypi.data.AppListLogic
+import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.limit.LimitTestService
+import id.xypi.ui.drawer.AppDrawerScreen
+import id.xypi.ui.home.AppContextMenuSheet
 import id.xypi.ui.home.HomeScreen
+import id.xypi.ui.home.RenameDialog
 import id.xypi.ui.settings.TestControlScreen
 import id.xypi.ui.theme.XypiTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,9 +84,46 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.RequestPermission(),
                 ) { refresh() }
 
+                val preferences = remember { AppPreferencesRepository(context) }
+                DisposableEffect(preferences) {
+                    onDispose { preferences.close() }
+                }
+                val settings by preferences.settings.collectAsState()
+                val customLabels = settings.customLabels
+                val favorites = remember(apps, settings) {
+                    settings.favoriteKeys
+                        .mapNotNull { key -> apps.find { it.identityKey() == key } }
+                        .take(AppPreferencesRepository.MAX_FAVORITES)
+                }
+                val visibleApps = remember(apps, settings) {
+                    AppListLogic.visibleApps(apps, settings.hiddenKeys)
+                }
+                val scope = rememberCoroutineScope()
+                var showDrawer by remember { mutableStateOf(false) }
+                var menuEntry by remember { mutableStateOf<AppEntry?>(null) }
+                var renameEntry by remember { mutableStateOf<AppEntry?>(null) }
+
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.fillMaxSize()) {
+                    if (showDrawer) {
+                        BackHandler { showDrawer = false }
+                        AppDrawerScreen(
+                            apps = visibleApps,
+                            customLabels = customLabels,
+                            onAppClick = { appRepository.launchApp(it) },
+                            onAppLongPress = { menuEntry = it },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
                     Column(Modifier.fillMaxSize()) {
-                        HomeScreen(Modifier.weight(1f))
+                        HomeScreen(
+                            favorites = favorites,
+                            customLabels = customLabels,
+                            onFavoriteClick = { appRepository.launchApp(it) },
+                            onFavoriteLongPress = { menuEntry = it },
+                            onSwipeUp = { showDrawer = true },
+                            modifier = Modifier.weight(1f),
+                        )
                         TestControlScreen(
                             usageGranted = usageGranted,
                             overlayGranted = overlayGranted,
@@ -127,6 +174,59 @@ class MainActivity : ComponentActivity() {
                             },
                             modifier = Modifier,
                         )
+                    }
+                    }
+                    menuEntry?.let { entry ->
+                        val isFavorite = entry.identityKey() in settings.favoriteKeys
+                        AppContextMenuSheet(
+                            displayLabel = AppListLogic.displayLabel(entry, customLabels),
+                            isFavorite = isFavorite,
+                            favoriteActionEnabled = isFavorite ||
+                                settings.favoriteKeys.size < AppPreferencesRepository.MAX_FAVORITES,
+                            isDisturbing = entry.identityKey() in settings.disturbingKeys,
+                            onToggleFavorite = {
+                                scope.launch { preferences.toggleFavorite(entry) }
+                                menuEntry = null
+                            },
+                            onRenameClick = {
+                                menuEntry = null
+                                renameEntry = entry
+                            },
+                            onHideClick = {
+                                scope.launch { preferences.setHidden(entry, true) }
+                                menuEntry = null
+                            },
+                            onToggleDisturbing = {
+                                scope.launch { preferences.toggleDisturbing(entry) }
+                                menuEntry = null
+                            },
+                            onAppInfoClick = {
+                                val intent = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:${entry.packageName}"),
+                                )
+                                try {
+                                    startActivity(intent)
+                                } catch (e: Exception) {
+                                    startActivity(Intent(Settings.ACTION_SETTINGS))
+                                }
+                                menuEntry = null
+                            },
+                            onDismiss = { menuEntry = null },
+                            modifier = Modifier,
+                        )
+                    }
+                    renameEntry?.let { entry ->
+                        RenameDialog(
+                            initialLabel = AppListLogic.displayLabel(entry, customLabels),
+                            onSave = { label ->
+                                scope.launch { preferences.setCustomLabel(entry, label) }
+                                renameEntry = null
+                            },
+                            onDismiss = { renameEntry = null },
+                            modifier = Modifier,
+                        )
+                    }
                     }
                 }
             }

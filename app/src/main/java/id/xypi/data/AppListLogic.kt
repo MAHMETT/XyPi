@@ -15,4 +15,10 @@ object AppListLogic {
                     .thenBy { it.packageName }
                     .thenBy { it.className },
             )
+
+    fun displayLabel(entry: AppEntry, customLabels: Map<String, String>): String =
+        customLabels[entry.identityKey()]?.ifBlank { null } ?: entry.label
+
+    fun visibleApps(apps: List<AppEntry>, hiddenKeys: Set<String>): List<AppEntry> =
+        apps.filter { it.identityKey() !in hiddenKeys }
 }

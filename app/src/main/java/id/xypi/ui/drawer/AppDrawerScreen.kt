@@ -1,7 +1,8 @@
 package id.xypi.ui.drawer
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -35,7 +36,9 @@ import id.xypi.ui.theme.XypiTheme
 @Composable
 fun AppDrawerScreen(
     apps: List<AppEntry>,
+    customLabels: Map<String, String>,
     onAppClick: (AppEntry) -> Unit,
+    onAppLongPress: (AppEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sections = remember(apps) {
@@ -74,14 +77,23 @@ fun AppDrawerScreen(
                 )
             }
             items(entries) { entry ->
-                AppRow(entry = entry, onClick = { onAppClick(entry) })
+                AppRow(
+                    label = AppListLogic.displayLabel(entry, customLabels),
+                    onClick = { onAppClick(entry) },
+                    onLongClick = { onAppLongPress(entry) },
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppRow(entry: AppEntry, onClick: () -> Unit) {
+private fun AppRow(
+    label: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
 
@@ -90,16 +102,17 @@ private fun AppRow(entry: AppEntry, onClick: () -> Unit) {
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
             .background(if (pressed) MaterialTheme.colorScheme.outline else Color.Transparent)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
+                onLongClick = onLongClick,
             )
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
-            text = entry.label,
+            text = label,
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
@@ -125,11 +138,25 @@ private val PreviewApps = listOf(
     previewApp("Kalkulator"),
 )
 
+private val PreviewCustomLabels = mapOf(
+    PreviewApps[4].identityKey() to "Peta offline",
+)
+
+@Composable
+private fun AppDrawerPreviewContent() {
+    AppDrawerScreen(
+        apps = PreviewApps,
+        customLabels = PreviewCustomLabels,
+        onAppClick = {},
+        onAppLongPress = {},
+    )
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun AppDrawerPreviewLight() {
     XypiTheme(darkTheme = false) {
-        AppDrawerScreen(apps = PreviewApps, onAppClick = {})
+        AppDrawerPreviewContent()
     }
 }
 
@@ -137,7 +164,7 @@ private fun AppDrawerPreviewLight() {
 @Composable
 private fun AppDrawerPreviewDark() {
     XypiTheme(darkTheme = true) {
-        AppDrawerScreen(apps = PreviewApps, onAppClick = {})
+        AppDrawerPreviewContent()
     }
 }
 
@@ -145,6 +172,6 @@ private fun AppDrawerPreviewDark() {
 @Composable
 private fun AppDrawerPreviewLargeFont() {
     XypiTheme(darkTheme = false) {
-        AppDrawerScreen(apps = PreviewApps, onAppClick = {})
+        AppDrawerPreviewContent()
     }
 }

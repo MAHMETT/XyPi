@@ -21,4 +21,16 @@
     <string name="t1_notification_title">Uji T1 batas waktu berjalan</string>
     <string name="t1_notification_text">Memantau aplikasi di depan. Ketuk untuk kembali ke xypi.</string>
     <string name="t1_notification_no_permission">Izin penggunaan belum aktif. Ketuk untuk membuka xypi.</string>
+    <string name="menu_favorite_add">Tambah favorit</string>
+    <string name="menu_favorite_remove">Hapus dari favorit</string>
+    <string name="menu_rename">Ganti nama</string>
+    <string name="menu_hide">Sembunyikan</string>
+    <string name="menu_mark_disturbing">Tandai pengganggu</string>
+    <string name="menu_unmark_disturbing">Hapus tanda pengganggu</string>
+    <string name="menu_app_info">Info aplikasi</string>
+    <string name="rename_title">Ganti nama</string>
+    <string name="rename_hint">Nama tampilan</string>
+    <string name="rename_save">Simpan</string>
+    <string name="rename_cancel">Batal</string>
+    <string name="rename_clear_hint">Kosongkan untuk memakai nama asli.</string>
 </resources>
