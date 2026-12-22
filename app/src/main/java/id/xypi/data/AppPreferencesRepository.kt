@@ -33,6 +33,7 @@ data class UserAppSettings(
     val onboardingCompleted: Boolean = false,
     val railSide: String = "right",
     val fontSize: FontSizeOption = FontSizeOption.Normal,
+    val showSearchBar: Boolean = true,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_app_settings")
@@ -50,6 +51,7 @@ class AppPreferencesRepository(context: Context) {
     private val onboardingCompletedKey = booleanPreferencesKey("onboarding_completed")
     private val railSideKey = stringPreferencesKey("rail_side")
     private val fontSizeKey = stringPreferencesKey("font_size")
+    private val showSearchBarKey = booleanPreferencesKey("show_search_bar")
 
     private val settingsLoaded = MutableStateFlow(false)
     val isSettingsLoaded: StateFlow<Boolean> = settingsLoaded
@@ -74,6 +76,7 @@ class AppPreferencesRepository(context: Context) {
         onboardingCompleted = this[onboardingCompletedKey] ?: false,
         railSide = UserAppSettingsLogic.normalizedRailSide(this[railSideKey].orEmpty()),
         fontSize = FontSizeOption.fromStorageKey(this[fontSizeKey]),
+        showSearchBar = this[showSearchBarKey] ?: true,
     )
 
     fun close() {
@@ -155,6 +158,12 @@ class AppPreferencesRepository(context: Context) {
     suspend fun setFontSizeOption(option: FontSizeOption) {
         appContext.dataStore.edit { prefs ->
             prefs[fontSizeKey] = option.storageKey
+        }
+    }
+
+    suspend fun setShowSearchBar(value: Boolean) {
+        appContext.dataStore.edit { prefs ->
+            prefs[showSearchBarKey] = value
         }
     }
 

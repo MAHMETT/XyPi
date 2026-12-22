@@ -21,4 +21,17 @@ object AppListLogic {
 
     fun visibleApps(apps: List<AppEntry>, hiddenKeys: Set<String>): List<AppEntry> =
         apps.filter { it.identityKey() !in hiddenKeys }
+
+    fun searchApps(
+        apps: List<AppEntry>,
+        query: String,
+        customLabels: Map<String, String>,
+    ): List<AppEntry> {
+        val needle = query.trim().lowercase(Locale.ROOT)
+        if (needle.isEmpty()) return apps
+        return sortedApps(apps).filter { entry ->
+            displayLabel(entry, customLabels).lowercase(Locale.ROOT).contains(needle) ||
+                entry.packageName.lowercase(Locale.ROOT).contains(needle)
+        }
+    }
 }

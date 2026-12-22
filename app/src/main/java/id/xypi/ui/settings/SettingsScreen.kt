@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -74,6 +75,8 @@ fun SettingsScreen(
     onFontSizeChange: (FontSizeOption) -> Unit,
     onUnhide: (AppEntry) -> Unit,
     onBack: () -> Unit,
+    showSearchBar: Boolean,
+    onToggleSearchBar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var page by remember { mutableStateOf(SettingsPage.Menu) }
@@ -103,6 +106,8 @@ fun SettingsScreen(
         onFontSizeChange = onFontSizeChange,
         onUnhide = onUnhide,
         onBack = onBack,
+        showSearchBar = showSearchBar,
+        onToggleSearchBar = onToggleSearchBar,
         modifier = modifier,
     )
 
@@ -144,6 +149,8 @@ private fun SettingsContent(
     onFontSizeChange: (FontSizeOption) -> Unit,
     onUnhide: (AppEntry) -> Unit,
     onBack: () -> Unit,
+    showSearchBar: Boolean,
+    onToggleSearchBar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     key(page) {
@@ -193,7 +200,9 @@ private fun SettingsContent(
                     pauseDurationSeconds = pauseDurationSeconds,
                     railSide = railSide,
                     fontSize = fontSize,
+                    showSearchBar = showSearchBar,
                     onPageChange = onPageChange,
+                    onToggleSearchBar = onToggleSearchBar,
                 )
 
                 SettingsPage.Permissions -> PermissionsPage(
@@ -259,7 +268,9 @@ private fun MenuPage(
     pauseDurationSeconds: Int,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
+    showSearchBar: Boolean,
     onPageChange: (SettingsPage) -> Unit,
+    onToggleSearchBar: () -> Unit,
 ) {
     val activePermissions = listOf(usageGranted, overlayGranted, notificationsGranted).count { it }
     MenuRow(
@@ -292,6 +303,15 @@ private fun MenuPage(
         label = stringResource(R.string.settings_menu_font_size),
         summary = fontSizeLabel(fontSize),
         onClick = { onPageChange(SettingsPage.FontSize) },
+    )
+    SettingsRow(
+        label = stringResource(R.string.settings_search_bar),
+        status = stringResource(
+            if (showSearchBar) R.string.status_active else R.string.status_inactive,
+        ),
+        active = showSearchBar,
+        onClick = onToggleSearchBar,
+        labelStyle = MaterialTheme.typography.titleLarge,
     )
     MenuRow(
         label = stringResource(R.string.settings_hidden_title),
@@ -561,6 +581,7 @@ private fun SettingsRow(
     active: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    labelStyle: TextStyle? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -581,7 +602,7 @@ private fun SettingsRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge,
+            style = labelStyle ?: MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = if (status == null) Int.MAX_VALUE else 1,
             overflow = TextOverflow.Ellipsis,
@@ -649,6 +670,8 @@ private fun SettingsPreviewContent(
         onFontSizeChange = {},
         onUnhide = {},
         onBack = {},
+        showSearchBar = true,
+        onToggleSearchBar = {},
     )
 }
 

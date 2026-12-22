@@ -34,6 +34,7 @@ import id.xypi.ui.pause.BlockOverlayActivity
 import id.xypi.ui.pause.PauseActivity
 import id.xypi.ui.settings.OnboardingActivity
 import id.xypi.ui.settings.SettingsActivity
+import id.xypi.ui.stats.StatsActivity
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
@@ -128,6 +129,10 @@ class MainActivity : ComponentActivity() {
                         onAppLongPress = { menuEntry = it },
                         onOpenSettings = {
                             context.startActivity(Intent(context, SettingsActivity::class.java))
+                        },
+                        showSearchBar = settings.showSearchBar,
+                        onOpenStats = {
+                            startActivity(Intent(this, StatsActivity::class.java))
                         },
                         modifier = Modifier.fillMaxSize(),
                         railSide = if (settings.railSide == "left") {

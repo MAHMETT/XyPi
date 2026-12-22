@@ -146,6 +146,12 @@ class SettingsActivity : ComponentActivity() {
                         lifecycleScope.launch { preferences.setHidden(entry, false) }
                     },
                     onBack = { finish() },
+                    showSearchBar = settings.showSearchBar,
+                    onToggleSearchBar = {
+                        lifecycleScope.launch {
+                            preferences.setShowSearchBar(!settings.showSearchBar)
+                        }
+                    },
                 )
             }
             }

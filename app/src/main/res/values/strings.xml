@@ -104,4 +104,21 @@
     <string name="settings_font_size_preview_body">Aplikasi favorit tampil di sini.</string>
     <string name="settings_limits_count">%1$d aplikasi</string>
     <string name="settings_permissions_summary">%1$d dari 3 aktif</string>
+    <string name="drawer_search_hint">Cari aplikasi</string>
+    <string name="settings_search_bar">Search bar</string>
+    <string name="stats_title">Waktu layar</string>
+    <string name="stats_no_permission_body">Izinkan akses penggunaan untuk melihat pemakaian aplikasi. Data tetap di HP ini.</string>
+    <string name="stats_open_usage_settings">Buka Pengaturan</string>
+    <string name="stats_loading">Memuat...</string>
+    <string name="stats_trend_title">Tren pemakaian</string>
+    <string name="stats_today_total">Total hari ini</string>
+    <string name="stats_range_today">Hari ini</string>
+    <string name="stats_range_week">7 hari</string>
+    <string name="stats_range_month">30 hari</string>
+    <string name="stats_top_apps_title">Aplikasi paling dipakai</string>
+    <string name="stats_others">Lainnya</string>
+    <string name="stats_disturbing_title">Pengganggu vs lainnya</string>
+    <string name="stats_disturbing_label">Pengganggu</string>
+    <string name="stats_other_label">Lainnya</string>
+    <string name="stats_empty">Belum ada pemakaian tercatat.</string>
 </resources>

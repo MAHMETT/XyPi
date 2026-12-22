@@ -2,16 +2,22 @@ package id.xypi.ui.drawer
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -21,9 +27,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,9 +45,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -63,9 +77,11 @@ fun AppDrawerScreen(
     apps: List<AppEntry>,
     favorites: List<AppEntry>,
     customLabels: Map<String, String>,
+    showSearchBar: Boolean,
     onAppClick: (AppEntry) -> Unit,
     onAppLongPress: (AppEntry) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenStats: () -> Unit,
     modifier: Modifier = Modifier,
     railSide: AlphabetRailSide = AlphabetRailSide.Right,
 ) {
@@ -96,28 +112,20 @@ fun AppDrawerScreen(
             }
         }
     }
+    var query by remember { mutableStateOf("") }
+    val effectiveQuery = if (showSearchBar) query else ""
+    val searching = effectiveQuery.isNotBlank()
+    val searchResults = remember(apps, customLabels, effectiveQuery) {
+        if (effectiveQuery.isBlank()) {
+            emptyList()
+        } else {
+            AppListLogic.searchApps(apps, effectiveQuery, customLabels)
+        }
+    }
     val container = modifier
         .fillMaxSize()
         .background(MaterialTheme.colorScheme.background)
         .windowInsetsPadding(WindowInsets.safeDrawing)
-
-    if (apps.isEmpty()) {
-        Box(container) {
-            Text(
-                text = stringResource(R.string.drawer_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(32.dp),
-            )
-            SettingsButton(
-                onOpenSettings = onOpenSettings,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 16.dp),
-            )
-        }
-        return
-    }
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -127,94 +135,239 @@ fun AppDrawerScreen(
         derivedStateOf { itemSections.getOrNull(listState.firstVisibleItemIndex) }
     }
 
-    Box(container) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            // Ruang bawah menghindari baris terakhir tertutup tombol Pengaturan.
-            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 96.dp),
-        ) {
-            sections.forEach { section ->
-                item(key = "section-${section.key}") {
-                    Text(
-                        text = if (section.key == FAVORITES_SECTION_KEY) {
-                            stringResource(R.string.drawer_favorites_title)
-                        } else {
-                            section.key
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                }
-                items(section.entries) { entry ->
-                    AppRow(
-                        label = AppListLogic.displayLabel(entry, customLabels),
-                        onClick = { onAppClick(entry) },
-                        onLongClick = { onAppLongPress(entry) },
-                    )
-                }
-            }
-        }
-        if (railLetters.isNotEmpty()) {
-            AlphabetRail(
-                letters = railLetters,
-                activeLetter = activeLetter,
-                onLetterSelected = { letter ->
-                    val target = sections.firstOrNull { it.key == letter }
-                    if (target != null) {
-                        railScrollJob?.cancel()
-                        val job = scope.launch(start = CoroutineStart.LAZY) {
-                            try {
-                                listState.animateScrollToItem(target.startIndex)
-                            } finally {
-                                if (railScrollJob === coroutineContext[Job]) {
-                                    programmaticScroll = false
-                                }
-                            }
-                        }
-                        railScrollJob = job
-                        programmaticScroll = true
-                        job.start()
-                    }
-                },
-                side = railSide,
-                isActive = programmaticScroll,
-                modifier = Modifier
-                    .align(
-                        if (railSide == AlphabetRailSide.Right) Alignment.CenterEnd else Alignment.CenterStart,
-                    )
-                    .width(48.dp),
+    Column(modifier = container) {
+        if (showSearchBar) {
+            DrawerSearchBar(
+                query = query,
+                onQueryChange = { query = it },
             )
         }
-        SettingsButton(
-            onOpenSettings = onOpenSettings,
+        Box(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 16.dp),
-        )
+                .fillMaxWidth()
+                .weight(1f),
+        ) {
+            when {
+                apps.isEmpty() -> {
+                    Text(
+                        text = stringResource(R.string.drawer_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(32.dp),
+                    )
+                }
+
+                searching -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 96.dp),
+                    ) {
+                        items(searchResults) { entry ->
+                            AppRow(
+                                label = AppListLogic.displayLabel(entry, customLabels),
+                                onClick = { onAppClick(entry) },
+                                onLongClick = { onAppLongPress(entry) },
+                            )
+                        }
+                    }
+                }
+
+                else -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        // Ruang bawah menghindari baris terakhir tertutup pill.
+                        contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 96.dp),
+                    ) {
+                        sections.forEach { section ->
+                            item(key = "section-${section.key}") {
+                                Text(
+                                    text = if (section.key == FAVORITES_SECTION_KEY) {
+                                        stringResource(R.string.drawer_favorites_title)
+                                    } else {
+                                        section.key
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 16.dp),
+                                )
+                            }
+                            items(section.entries) { entry ->
+                                AppRow(
+                                    label = AppListLogic.displayLabel(entry, customLabels),
+                                    onClick = { onAppClick(entry) },
+                                    onLongClick = { onAppLongPress(entry) },
+                                )
+                            }
+                        }
+                    }
+                    if (railLetters.isNotEmpty()) {
+                        AlphabetRail(
+                            letters = railLetters,
+                            activeLetter = activeLetter,
+                            onLetterSelected = { letter ->
+                                val target = sections.firstOrNull { it.key == letter }
+                                if (target != null) {
+                                    railScrollJob?.cancel()
+                                    val job = scope.launch(start = CoroutineStart.LAZY) {
+                                        try {
+                                            listState.animateScrollToItem(target.startIndex)
+                                        } finally {
+                                            if (railScrollJob === coroutineContext[Job]) {
+                                                programmaticScroll = false
+                                            }
+                                        }
+                                    }
+                                    railScrollJob = job
+                                    programmaticScroll = true
+                                    job.start()
+                                }
+                            },
+                            side = railSide,
+                            isActive = programmaticScroll,
+                            modifier = Modifier
+                                .align(
+                                    if (railSide == AlphabetRailSide.Right) {
+                                        Alignment.CenterEnd
+                                    } else {
+                                        Alignment.CenterStart
+                                    },
+                                )
+                                .width(48.dp),
+                        )
+                    }
+                }
+            }
+            DrawerPill(
+                onOpenStats = onOpenStats,
+                onOpenSettings = onOpenSettings,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 16.dp),
+            )
+        }
     }
 }
 
 @Composable
-private fun SettingsButton(
+private fun DrawerSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 32.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onBackground,
+            ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
+            modifier = Modifier
+                .weight(1f)
+                .defaultMinSize(minHeight = 48.dp)
+                .focusRequester(focusRequester),
+            decorationBox = { innerTextField ->
+                Column(verticalArrangement = Arrangement.Center) {
+                    Box {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.drawer_search_hint),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        innerTextField()
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant),
+                    )
+                }
+            },
+        )
+        IconButton(
+            onClick = { focusRequester.requestFocus() },
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = stringResource(R.string.drawer_search_hint),
+                tint = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DrawerPill(
+    onOpenStats: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
+    Row(
         modifier = modifier
-            .size(56.dp)
+            .height(56.dp)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.background)
-            .clickable(role = Role.Button, onClick = onOpenSettings),
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val statsDescription = stringResource(R.string.stats_title)
+        PillButton(
+            onClick = onOpenStats,
+            modifier = Modifier.semantics { contentDescription = statsDescription },
+        ) {
+            Row(
+                modifier = Modifier.size(24.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                listOf(10, 16, 22).forEach { barHeight ->
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .height(barHeight.dp)
+                            .background(MaterialTheme.colorScheme.onBackground),
+                    )
+                }
+            }
+        }
+        PillButton(onClick = onOpenSettings) {
+            Icon(
+                imageVector = Icons.Filled.Settings,
+                contentDescription = stringResource(R.string.settings_title),
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PillButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Filled.Settings,
-            contentDescription = stringResource(R.string.settings_title),
-            tint = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.size(28.dp),
-        )
+        content()
     }
 }
 
@@ -284,9 +437,11 @@ private fun AppDrawerPreviewContent() {
         apps = PreviewApps,
         favorites = PreviewFavorites,
         customLabels = PreviewCustomLabels,
+        showSearchBar = true,
         onAppClick = {},
         onAppLongPress = {},
         onOpenSettings = {},
+        onOpenStats = {},
     )
 }
 

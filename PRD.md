@@ -66,7 +66,7 @@ Mahasiswa sering membuka HP tanpa tujuan, lalu tertahan di video pendek atau med
 - [ ] Monokrom terang, gelap, dan ikut sistem. Lihat `DESIGN.md`.
 
 ## 6. P1 / P2
-- P1: jadwal fokus, statistik harian, pencarian, ukuran teks, cadangan lokal.
+- P1: jadwal fokus, cadangan lokal. (Statistik harian, pencarian, dan ukuran teks sudah diimplementasikan lebih awal lewat revisi Desember 2026.)
 - P2: mode ketat, Pro sekali bayar, bahasa Inggris.
 
 ## 7. Teknis
