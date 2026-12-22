@@ -9,15 +9,23 @@ import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.util.Log
+import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class AppRepository(
@@ -27,9 +35,15 @@ class AppRepository(
     private val appContext = context.applicationContext
     private val launcherApps: LauncherApps = appContext.getSystemService(LauncherApps::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val cacheFile = File(appContext.filesDir, "app-list-cache.tsv")
 
     private val _loadState = MutableStateFlow<AppLoadState>(AppLoadState.Loading)
     val loadState: StateFlow<AppLoadState> = _loadState.asStateFlow()
+
+    // Semua mutasi daftar (sweep penuh & delta per paket) diserialisasi lewat mutex ini
+    // agar hasil tidak pernah terbit di luar urutan kejadian.
+    private val mutex = Mutex()
+    private var debounceJob: Job? = null
 
     @Volatile
     private var usersByProfileKey: Map<String, UserHandle> = emptyMap()
@@ -37,30 +51,45 @@ class AppRepository(
     private var started = false
 
     private val callback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String, user: UserHandle) = refreshAsync()
-        override fun onPackageAdded(packageName: String, user: UserHandle) = refreshAsync()
-        override fun onPackageChanged(packageName: String, user: UserHandle) = refreshAsync()
+        override fun onPackageRemoved(packageName: String, user: UserHandle) =
+            applyDelta(packageName, user, removed = true)
+
+        override fun onPackageAdded(packageName: String, user: UserHandle) =
+            applyDelta(packageName, user, removed = false)
+
+        override fun onPackageChanged(packageName: String, user: UserHandle) =
+            applyDelta(packageName, user, removed = false)
+
         override fun onPackagesAvailable(
             packageNames: Array<out String>,
             user: UserHandle,
             replacing: Boolean,
-        ) = refreshAsync()
+        ) = refreshDebounced()
 
         override fun onPackagesUnavailable(
             packageNames: Array<out String>,
             user: UserHandle,
             replacing: Boolean,
-        ) = refreshAsync()
+        ) = refreshDebounced()
 
-        override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) = refreshAsync()
-        override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) = refreshAsync()
+        override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) =
+            refreshDebounced()
+
+        override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) =
+            refreshDebounced()
     }
 
     fun start() {
         if (started) return
         started = true
         launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
-        refreshAsync()
+        scope.launch {
+            mutex.withLock {
+                // Cache disk tampil dulu (kalau ada), baru sweep penuh di background.
+                loadCachedSnapshot()?.let { publish(it) }
+                runSweep()
+            }
+        }
     }
 
     fun close() {
@@ -68,23 +97,76 @@ class AppRepository(
             started = false
             launcherApps.unregisterCallback(callback)
         }
+        debounceJob?.cancel()
         scope.cancel()
     }
 
     fun refreshAsync() {
         scope.launch {
-            try {
-                loadApps()
-            } catch (e: Exception) {
-                Log.d("XypiApps", "Gagal memuat daftar aplikasi: $e")
-                _loadState.value = AppLoadState.Failed
-            }
+            mutex.withLock { runSweep() }
         }
     }
 
     fun retryLoad() {
         _loadState.value = AppLoadState.Loading
         refreshAsync()
+    }
+
+    private fun refreshDebounced() {
+        debounceJob?.cancel()
+        debounceJob = scope.launch {
+            delay(DEBOUNCE_MS)
+            mutex.withLock { runSweep() }
+        }
+    }
+
+    private fun applyDelta(packageName: String, user: UserHandle, removed: Boolean) {
+        scope.launch {
+            mutex.withLock {
+                val current = (_loadState.value as? AppLoadState.Loaded)?.apps
+                if (current == null) {
+                    runSweep()
+                    return@withLock
+                }
+                val updated = try {
+                    withContext(ioDispatcher) {
+                        currentCoroutineContext().ensureActive()
+                        if (removed) {
+                            AppListLogic.withoutPackage(current, packageName, user.toString())
+                        } else {
+                            val fresh = launcherApps.getActivityList(packageName, user)
+                                .map { it.toEntry(user) }
+                            AppListLogic.replacedPackage(current, packageName, user.toString(), fresh)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.d("XypiApps", "Delta $packageName gagal, sweep penuh: $e")
+                    null
+                }
+                if (updated == null) {
+                    runSweep()
+                } else {
+                    publish(updated)
+                    persist(updated)
+                }
+            }
+        }
+    }
+
+    private suspend fun runSweep() {
+        try {
+            loadApps()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d("XypiApps", "Gagal memuat daftar aplikasi: $e")
+            // Daftar dari cache tetap tampil bila sudah ada; error hanya bila belum pernah berhasil.
+            if (_loadState.value !is AppLoadState.Loaded) {
+                _loadState.value = AppLoadState.Failed
+            }
+        }
     }
 
     suspend fun loadApps(): List<AppEntry> = withContext(ioDispatcher) {
@@ -109,13 +191,52 @@ class AppRepository(
         val sorted = AppListLogic.sortedApps(
             (reduced as? AppLoadState.Loaded)?.apps.orEmpty(),
         )
-        _loadState.value = when (reduced) {
-            is AppLoadState.Loaded -> reduced.copy(apps = sorted)
-            else -> reduced
+        currentCoroutineContext().ensureActive()
+        when (reduced) {
+            is AppLoadState.Loaded -> {
+                publish(sorted, reduced.partialFailure)
+                persistLocked(sorted)
+            }
+            else -> _loadState.value = reduced
         }
-        // Penanda pengukuran performa (logcat): kapan daftar pertama kali siap tampil.
-        Log.d("XypiPerf", "list-loaded elapsed=${android.os.SystemClock.elapsedRealtime()} apps=${sorted.size}")
         sorted
+    }
+
+    private fun publish(apps: List<AppEntry>, partialFailure: Boolean = false) {
+        _loadState.value = AppLoadState.Loaded(apps, partialFailure)
+        // Penanda pengukuran performa (logcat): kapan daftar pertama kali siap tampil.
+        Log.d("XypiPerf", "list-loaded elapsed=${android.os.SystemClock.elapsedRealtime()} apps=${apps.size}")
+    }
+
+    private suspend fun loadCachedSnapshot(): List<AppEntry>? = withContext(ioDispatcher) {
+        try {
+            if (!cacheFile.exists()) {
+                null
+            } else {
+                AppListCacheCodec.decode(cacheFile.readText())
+            }
+        } catch (e: Exception) {
+            Log.d("XypiApps", "Cache daftar tidak terbaca, bangun ulang: $e")
+            null
+        }
+    }
+
+    private suspend fun persist(apps: List<AppEntry>) = withContext(ioDispatcher) {
+        persistLocked(apps)
+    }
+
+    // Dipanggil dari dalam withContext(ioDispatcher) maupun dari mutex; tulis via file sementara + rename.
+    private fun persistLocked(apps: List<AppEntry>) {
+        try {
+            val tmp = File(appContext.filesDir, "app-list-cache.tsv.tmp")
+            tmp.writeText(AppListCacheCodec.encode(apps))
+            if (!tmp.renameTo(cacheFile)) {
+                cacheFile.writeText(AppListCacheCodec.encode(apps))
+                tmp.delete()
+            }
+        } catch (e: Exception) {
+            Log.d("XypiApps", "Gagal menyimpan cache daftar: $e")
+        }
     }
 
     private fun LauncherActivityInfo.toEntry(user: UserHandle): AppEntry {
@@ -160,5 +281,9 @@ class AppRepository(
     } catch (e: Exception) {
         Log.d("XypiApps", "Gagal membuka ${entry.packageName}: $e")
         false
+    }
+
+    private companion object {
+        const val DEBOUNCE_MS = 300L
     }
 }

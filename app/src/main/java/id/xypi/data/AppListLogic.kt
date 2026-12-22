@@ -28,6 +28,23 @@ object AppListLogic {
     fun visibleApps(apps: List<AppEntry>, hiddenKeys: Set<String>): List<AppEntry> =
         apps.filter { it.identityKey() !in hiddenKeys }
 
+    // Terapkan hasil query satu paket (tambah/ubah): hapus entri lama paket+profil itu, gabung yang baru.
+    fun replacedPackage(
+        current: List<AppEntry>,
+        packageName: String,
+        profileKey: String,
+        fresh: List<AppEntry>,
+    ): List<AppEntry> = sortedApps(
+        current.filterNot { it.packageName == packageName && it.profileKey == profileKey } + fresh,
+    )
+
+    fun withoutPackage(
+        current: List<AppEntry>,
+        packageName: String,
+        profileKey: String,
+    ): List<AppEntry> =
+        current.filterNot { it.packageName == packageName && it.profileKey == profileKey }
+
     fun filterApps(
         sortedApps: List<AppEntry>,
         query: String,
