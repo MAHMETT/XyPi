@@ -36,7 +36,7 @@ import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
-import id.xypi.limit.LimitTestService
+import id.xypi.limit.LimitService
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.drawer.AppDrawerScreen
 import id.xypi.ui.home.AppContextMenuSheet
@@ -65,13 +65,13 @@ class MainActivity : ComponentActivity() {
                 var usageGranted by remember { mutableStateOf(hasUsageAccess()) }
                 var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
                 var notificationsGranted by remember { mutableStateOf(hasNotificationPermission()) }
-                var serviceRunning by remember { mutableStateOf(LimitTestService.isRunning) }
+                var serviceRunning by remember { mutableStateOf(LimitService.isRunning) }
 
                 fun refresh() {
                     usageGranted = hasUsageAccess()
                     overlayGranted = Settings.canDrawOverlays(context)
                     notificationsGranted = hasNotificationPermission()
-                    serviceRunning = LimitTestService.isRunning
+                    serviceRunning = LimitService.isRunning
                 }
 
                 DisposableEffect(lifecycleOwner) {
@@ -175,11 +175,11 @@ class MainActivity : ComponentActivity() {
                             },
                             onToggleServiceClick = {
                                 if (serviceRunning) {
-                                    LimitTestService.appendLog(context, "TOGGLE_STOP")
-                                    stopService(Intent(context, LimitTestService::class.java))
+                                    LimitService.appendLog(context, "TOGGLE_STOP")
+                                    stopService(Intent(context, LimitService::class.java))
                                     serviceRunning = false
                                 } else {
-                                    LimitTestService.appendLog(context, "TOGGLE_START")
+                                    LimitService.appendLog(context, "TOGGLE_START")
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                         !notificationsGranted
                                     ) {
@@ -187,7 +187,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     ContextCompat.startForegroundService(
                                         context,
-                                        Intent(context, LimitTestService::class.java),
+                                        Intent(context, LimitService::class.java),
                                     )
                                     serviceRunning = true
                                 }

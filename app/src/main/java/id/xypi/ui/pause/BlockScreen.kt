@@ -28,7 +28,11 @@ import id.xypi.ui.theme.XypiTheme
 @Composable
 fun BlockScreen(
     appLabel: String,
+    usedMinutes: Int,
+    limitMinutes: Int,
+    bonusAvailable: Boolean,
     onBack: () -> Unit,
+    onAddFiveMinutes: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -40,20 +44,18 @@ fun BlockScreen(
             .padding(start = 32.dp, top = 64.dp, end = 32.dp, bottom = 32.dp),
     ) {
         Text(
-            text = stringResource(R.string.t1_overlay_body, appLabel),
+            text = stringResource(R.string.limit_overlay_body, appLabel),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.t1_overlay_detail),
+            text = stringResource(
+                R.string.limit_overlay_progress,
+                usedMinutes,
+                limitMinutes,
+            ),
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.t1_overlay_progress),
-            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(32.dp))
@@ -66,10 +68,26 @@ fun BlockScreen(
             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
         ) {
             Text(
-                text = stringResource(R.string.t1_back),
+                text = stringResource(R.string.limit_back),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
             )
+        }
+        if (bonusAvailable) {
+            TextButton(
+                onClick = onAddFiveMinutes,
+                contentPadding = PaddingValues(0.dp),
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                ),
+                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.limit_add_five),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
         }
     }
 }
@@ -78,7 +96,14 @@ fun BlockScreen(
 @Composable
 private fun BlockScreenPreview() {
     XypiTheme(darkTheme = false) {
-        BlockScreen(appLabel = "Instagram", onBack = {})
+        BlockScreen(
+            appLabel = "Instagram",
+            usedMinutes = 30,
+            limitMinutes = 30,
+            bonusAvailable = true,
+            onBack = {},
+            onAddFiveMinutes = {},
+        )
     }
 }
 
@@ -86,7 +111,14 @@ private fun BlockScreenPreview() {
 @Composable
 private fun BlockScreenPreviewDark() {
     XypiTheme(darkTheme = true) {
-        BlockScreen(appLabel = "Instagram", onBack = {})
+        BlockScreen(
+            appLabel = "Instagram",
+            usedMinutes = 30,
+            limitMinutes = 30,
+            bonusAvailable = true,
+            onBack = {},
+            onAddFiveMinutes = {},
+        )
     }
 }
 
@@ -94,6 +126,28 @@ private fun BlockScreenPreviewDark() {
 @Composable
 private fun BlockScreenPreviewLargeFont() {
     XypiTheme(darkTheme = false) {
-        BlockScreen(appLabel = "Instagram", onBack = {})
+        BlockScreen(
+            appLabel = "Instagram",
+            usedMinutes = 30,
+            limitMinutes = 30,
+            bonusAvailable = true,
+            onBack = {},
+            onAddFiveMinutes = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun BlockScreenPreviewBonusUsed() {
+    XypiTheme(darkTheme = false) {
+        BlockScreen(
+            appLabel = "Instagram",
+            usedMinutes = 35,
+            limitMinutes = 30,
+            bonusAvailable = false,
+            onBack = {},
+            onAddFiveMinutes = {},
+        )
     }
 }

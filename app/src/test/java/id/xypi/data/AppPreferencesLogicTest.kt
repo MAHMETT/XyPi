@@ -84,4 +84,20 @@ class AppPreferencesLogicTest {
         assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(-5))
         assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(60))
     }
+
+    @Test
+    fun limitMapRoundTrip() {
+        val map = mapOf("com.a" to 15, "com.b" to 1440)
+        assertEquals(map, UserAppSettingsLogic.decodeLimitMap(UserAppSettingsLogic.encodeLimitMap(map)))
+        assertEquals(emptyMap<String, Int>(), UserAppSettingsLogic.decodeLimitMap(""))
+    }
+
+    @Test
+    fun decodeLimitMapIgnoresBrokenAndInvalidLines() {
+        val encoded = "rusak\ntanpa-tab\ncom.a\t30\ncom.b\tbukan-angka\ncom.c\t0\ncom.d\t-5\ncom.e\t1441\n\t10\ncom.f\t60"
+        assertEquals(
+            mapOf("com.a" to 30, "com.f" to 60),
+            UserAppSettingsLogic.decodeLimitMap(encoded),
+        )
+    }
 }

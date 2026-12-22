@@ -21,6 +21,15 @@
     <string name="t1_notification_title">Uji T1 batas waktu berjalan</string>
     <string name="t1_notification_text">Memantau aplikasi di depan. Ketuk untuk kembali ke xypi.</string>
     <string name="t1_notification_no_permission">Izin penggunaan belum aktif. Ketuk untuk membuka xypi.</string>
+    <string name="limit_channel_name">Batas waktu aplikasi</string>
+    <string name="limit_notification_title">Batas waktu aktif</string>
+    <string name="limit_notification_text">Memantau aplikasi di depan. Ketuk untuk kembali ke xypi.</string>
+    <string name="limit_notification_no_permission">Izin penggunaan belum aktif. Ketuk untuk membuka xypi.</string>
+    <string name="limit_stop">Berhenti</string>
+    <string name="limit_overlay_body">Waktu %1$s habis.</string>
+    <string name="limit_overlay_progress">%1$d dari %2$d menit</string>
+    <string name="limit_back">Kembali</string>
+    <string name="limit_add_five">Tambah 5 menit</string>
     <string name="menu_favorite_add">Tambah favorit</string>
     <string name="menu_favorite_remove">Hapus dari favorit</string>
     <string name="menu_rename">Ganti nama</string>

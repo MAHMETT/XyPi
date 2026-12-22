@@ -27,6 +27,7 @@ data class UserAppSettings(
     val disturbingKeys: Set<String> = emptySet(),
     val customLabels: Map<String, String> = emptyMap(),
     val pauseDurationSeconds: Int = 5,
+    val limits: Map<String, Int> = emptyMap(),
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_app_settings")
@@ -40,6 +41,7 @@ class AppPreferencesRepository(context: Context) {
     private val disturbingKeysKey = stringSetPreferencesKey("disturbing_keys")
     private val customLabelsKey = stringPreferencesKey("custom_labels")
     private val pauseDurationSecondsKey = intPreferencesKey("pause_duration_seconds")
+    private val appLimitsKey = stringPreferencesKey("app_limits")
 
     val settings: StateFlow<UserAppSettings> = appContext.dataStore.data
         .catch { e ->
@@ -56,6 +58,7 @@ class AppPreferencesRepository(context: Context) {
         pauseDurationSeconds = UserAppSettingsLogic.normalizedPauseDuration(
             this[pauseDurationSecondsKey] ?: 5,
         ),
+        limits = UserAppSettingsLogic.decodeLimitMap(this[appLimitsKey].orEmpty()),
     )
 
     fun close() {
@@ -107,6 +110,18 @@ class AppPreferencesRepository(context: Context) {
     suspend fun setPauseDurationSeconds(seconds: Int) {
         appContext.dataStore.edit { prefs ->
             prefs[pauseDurationSecondsKey] = UserAppSettingsLogic.normalizedPauseDuration(seconds)
+        }
+    }
+
+    suspend fun setLimitMinutes(packageName: String, minutes: Int?) {
+        appContext.dataStore.edit { prefs ->
+            val limits = UserAppSettingsLogic.decodeLimitMap(prefs[appLimitsKey].orEmpty()).toMutableMap()
+            if (minutes == null || minutes <= 0) {
+                limits.remove(packageName)
+            } else {
+                limits[packageName] = minutes.coerceIn(1, 1440)
+            }
+            prefs[appLimitsKey] = UserAppSettingsLogic.encodeLimitMap(limits)
         }
     }
 
