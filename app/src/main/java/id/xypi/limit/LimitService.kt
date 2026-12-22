@@ -23,10 +23,12 @@ import androidx.core.content.ContextCompat
 import id.xypi.MainActivity
 import id.xypi.R
 import id.xypi.data.AppPreferencesRepository
-import id.xypi.data.SessionExpiryLogic
+import id.xypi.data.SessionLogic
 import id.xypi.data.SessionRepository
+import id.xypi.data.SessionState
 import id.xypi.data.UserAppSettings
 import id.xypi.ui.pause.BlockOverlayActivity
+import id.xypi.ui.pause.PauseActivity
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -49,7 +51,7 @@ class LimitService : Service() {
     private var settings: UserAppSettings = UserAppSettings()
 
     @Volatile
-    private var sessions: Map<String, Long> = emptyMap()
+    private var sessions: Map<String, SessionState> = emptyMap()
 
     private var defaultDialerPackage: String? = null
 
@@ -124,6 +126,11 @@ class LimitService : Service() {
                 if (!interactive) {
                     if (!screenOff) {
                         appendLog(this@LimitService, "SCREEN_OFF")
+                        lastForeground?.let { prev ->
+                            if (sessions[prev]?.segmentStartedAtMs != null) {
+                                sessionRepository.pauseSegment(prev, now)
+                            }
+                        }
                         screenOff = true
                     }
                     shownSessionForPackage = null
@@ -155,24 +162,64 @@ class LimitService : Service() {
                 }
 
                 // Tanpa aplikasi pengganggu terpasang tidak ada yang perlu dipantau.
-                val current = if (settings.disturbingKeys.isEmpty()) null else readForeground(now)
+                val reading = if (settings.disturbingKeys.isEmpty()) null else readForeground(now)
+                val current = when {
+                    reading == null -> null
+                    reading.second -> reading.first
+                    else -> lastForeground
+                }
                 if (current != lastForeground) {
                     appendLog(this@LimitService, "FOREGROUND ${current ?: "null"}")
+                    lastForeground?.let { prev ->
+                        if (sessions[prev]?.segmentStartedAtMs != null) {
+                            sessionRepository.pauseSegment(prev, now)
+                        }
+                    }
                     shownSessionForPackage = null
                     lastForeground = current
+                }
+
+                // Segmen berjalan hanya dihitung selama aplikasi pengganggu benar-benar di depan.
+                val state = current?.let { sessions[it] }
+                if (current != null && !exemptPackage(current) && isDisturbing(current) &&
+                    state != null && state.segmentStartedAtMs == null &&
+                    SessionLogic.remainingMs(state, now) > 0L
+                ) {
+                    sessionRepository.startSegment(current, now)
                 }
 
                 if (current != null && !exemptPackage(current) && isDisturbing(current) &&
                     shownSessionForPackage != current
                 ) {
-                    val expiry = sessions[current]
-                    if (!SessionExpiryLogic.isActive(expiry, now)) {
+                    if (state == null) {
                         shownSessionForPackage = current
                         val label = labelFor(current)
-                        val reason = if (expiry == null) "belumAda" else "berakhir"
                         appendLog(
                             this@LimitService,
-                            "SESSION_REQUIRED pkg=$current label=$label alasan=$reason",
+                            "SESSION_REQUIRED pkg=$current label=$label alasan=belumAda",
+                        )
+                        try {
+                            val intent = Intent(
+                                this@LimitService,
+                                PauseActivity::class.java,
+                            )
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                .putExtra(PauseActivity.EXTRA_PACKAGE_NAME, current)
+                                .putExtra(PauseActivity.EXTRA_APP_LABEL, label)
+                                .putExtra(PauseActivity.EXTRA_CLASS_NAME, "")
+                                .putExtra(PauseActivity.EXTRA_PROFILE_KEY, "")
+                                .putExtra(PauseActivity.EXTRA_OPEN_TARGET, false)
+                            startActivity(intent)
+                        } catch (e: Exception) {
+                            appendLog(this@LimitService, "OVERLAY_FAIL ${e.message}")
+                        }
+                    } else if (SessionLogic.remainingMs(state, now) == 0L) {
+                        sessionRepository.pauseSegment(current, now)
+                        shownSessionForPackage = current
+                        val label = labelFor(current)
+                        appendLog(
+                            this@LimitService,
+                            "SESSION_REQUIRED pkg=$current label=$label alasan=berakhir",
                         )
                         try {
                             val intent = Intent(
@@ -257,8 +304,9 @@ class LimitService : Service() {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
-    private fun readForeground(now: Long): String? {
-        val usageStats = getSystemService(android.app.usage.UsageStatsManager::class.java) ?: return null
+    private fun readForeground(now: Long): Pair<String?, Boolean> {
+        val usageStats = getSystemService(android.app.usage.UsageStatsManager::class.java)
+            ?: return null to false
         val usageEvents = usageStats.queryEvents(now - EVENT_LOOKBACK_MS, now)
         val events = mutableListOf<ForegroundEvent>()
         val event = android.app.usage.UsageEvents.Event()
@@ -268,7 +316,8 @@ class LimitService : Service() {
                 events.add(ForegroundEvent(event.packageName, event.timeStamp))
             }
         }
-        return ForegroundDetector.foregroundPackage(events, packageName)
+        if (events.isEmpty()) return null to false
+        return ForegroundDetector.foregroundPackage(events, packageName) to true
     }
 
     private fun notify(textRes: Int) {

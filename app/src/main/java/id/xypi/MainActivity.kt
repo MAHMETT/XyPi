@@ -27,6 +27,8 @@ import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
+import id.xypi.data.SessionLogic
+import id.xypi.data.SessionRepository
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.drawer.AppDrawerScreen
 import id.xypi.ui.home.AppContextMenuSheet
@@ -55,6 +57,12 @@ class MainActivity : ComponentActivity() {
                 }
                 val settings by preferences.settings.collectAsState()
                 val settingsLoaded by preferences.isSettingsLoaded.collectAsState()
+
+                val sessionRepository = remember { SessionRepository(context) }
+                DisposableEffect(sessionRepository) {
+                    onDispose { sessionRepository.close() }
+                }
+                val sessions by sessionRepository.sessions.collectAsState()
 
                 // Penanda TTFD untuk Macrobenchmark: selesai setelah daftar benar-benar tampil. Tanpa efek visual.
                 var fullyDrawnReported by remember { mutableStateOf(false) }
@@ -89,15 +97,23 @@ class MainActivity : ComponentActivity() {
 
                 fun openEntry(entry: AppEntry) {
                     if (entry.identityKey() in settings.disturbingKeys) {
-                        val displayLabel = AppListLogic.displayLabel(entry, customLabels)
-                        val intent = Intent(context, PauseActivity::class.java).apply {
-                            putExtra(PauseActivity.EXTRA_PACKAGE_NAME, entry.packageName)
-                            putExtra(PauseActivity.EXTRA_CLASS_NAME, entry.className)
-                            putExtra(PauseActivity.EXTRA_PROFILE_KEY, entry.profileKey)
-                            putExtra(PauseActivity.EXTRA_APP_LABEL, displayLabel)
-                            putExtra(PauseActivity.EXTRA_OPEN_TARGET, true)
+                        if (SessionLogic.isActive(
+                                sessions[entry.packageName],
+                                System.currentTimeMillis(),
+                            )
+                        ) {
+                            appRepository.launchApp(entry)
+                        } else {
+                            val displayLabel = AppListLogic.displayLabel(entry, customLabels)
+                            val intent = Intent(context, PauseActivity::class.java).apply {
+                                putExtra(PauseActivity.EXTRA_PACKAGE_NAME, entry.packageName)
+                                putExtra(PauseActivity.EXTRA_CLASS_NAME, entry.className)
+                                putExtra(PauseActivity.EXTRA_PROFILE_KEY, entry.profileKey)
+                                putExtra(PauseActivity.EXTRA_APP_LABEL, displayLabel)
+                                putExtra(PauseActivity.EXTRA_OPEN_TARGET, true)
+                            }
+                            context.startActivity(intent)
                         }
-                        context.startActivity(intent)
                     } else {
                         appRepository.launchApp(entry)
                     }

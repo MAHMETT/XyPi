@@ -1,15 +1,20 @@
 package id.xypi.ui.pause
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import id.xypi.MainActivity
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.ui.theme.XypiFontScaleProvider
@@ -23,6 +28,7 @@ class BlockOverlayActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         enableEdgeToEdge()
         val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME).orEmpty()
         val appLabel = intent.getStringExtra(EXTRA_APP_LABEL)
@@ -45,21 +51,23 @@ class BlockOverlayActivity : ComponentActivity() {
                     finish()
                 }
                 BackHandler { leaveOverlay() }
-                BlockScreen(
-                    appLabel = appLabel,
-                    onExtend = {
-                        startActivity(
-                            Intent(this, PauseActivity::class.java)
-                                .putExtra(PauseActivity.EXTRA_PACKAGE_NAME, packageName)
-                                .putExtra(PauseActivity.EXTRA_APP_LABEL, appLabel)
-                                .putExtra(PauseActivity.EXTRA_CLASS_NAME, "")
-                                .putExtra(PauseActivity.EXTRA_PROFILE_KEY, "")
-                                .putExtra(PauseActivity.EXTRA_OPEN_TARGET, false),
-                        )
-                        finish()
-                    },
-                    onExit = leaveOverlay,
-                )
+                Box(Modifier.fillMaxSize()) {
+                    BlockScreen(
+                        appLabel = appLabel,
+                        onExtend = {
+                            startActivity(
+                                Intent(this@BlockOverlayActivity, PauseActivity::class.java)
+                                    .putExtra(PauseActivity.EXTRA_PACKAGE_NAME, packageName)
+                                    .putExtra(PauseActivity.EXTRA_APP_LABEL, appLabel)
+                                    .putExtra(PauseActivity.EXTRA_CLASS_NAME, "")
+                                    .putExtra(PauseActivity.EXTRA_PROFILE_KEY, "")
+                                    .putExtra(PauseActivity.EXTRA_OPEN_TARGET, false),
+                            )
+                            finish()
+                        },
+                        onExit = leaveOverlay,
+                    )
+                }
             }
             }
         }
