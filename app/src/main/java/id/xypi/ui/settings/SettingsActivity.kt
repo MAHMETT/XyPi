@@ -89,7 +89,9 @@ class SettingsActivity : ComponentActivity() {
                     notificationsGranted = notificationsGranted,
                     serviceRunning = serviceRunning,
                     apps = visibleApps,
-                    hiddenApps = hiddenApps,
+                    allApps = appsForUi,
+                    hiddenKeys = hiddenKeys,
+                    hiddenCount = hiddenApps.size,
                     disturbingKeys = settings.disturbingKeys,
                     railSide = if (settings.railSide == "left") {
                         AlphabetRailSide.Left
@@ -127,6 +129,9 @@ class SettingsActivity : ComponentActivity() {
                     onToggleLimitActive = { entry ->
                         lifecycleScope.launch { preferences.toggleDisturbing(entry) }
                     },
+                    onSetHidden = { entry, hidden ->
+                        lifecycleScope.launch { preferences.setHidden(entry, hidden) }
+                    },
                     onRailSideChange = { side ->
                         lifecycleScope.launch {
                             preferences.setRailSide(
@@ -136,9 +141,6 @@ class SettingsActivity : ComponentActivity() {
                     },
                     onFontSizeChange = { option ->
                         lifecycleScope.launch { preferences.setFontSizeOption(option) }
-                    },
-                    onUnhide = { entry ->
-                        lifecycleScope.launch { preferences.setHidden(entry, false) }
                     },
                     onBack = { finish() },
                     showSearchBar = settings.showSearchBar,

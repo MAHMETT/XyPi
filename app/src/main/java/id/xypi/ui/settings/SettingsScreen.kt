@@ -1,11 +1,8 @@
 package id.xypi.ui.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,11 +17,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import id.xypi.R
@@ -33,14 +28,14 @@ import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.FontSizeOption
 import id.xypi.ui.components.BackHeader
+import id.xypi.ui.components.HiddenNoLockDialog
 import id.xypi.ui.components.NoteText
 import id.xypi.ui.components.SectionTitle
 import id.xypi.ui.components.StateMessage
-import id.xypi.ui.components.TextAction
 import id.xypi.ui.components.TextRow
 import id.xypi.ui.components.XypiScaffold
+import id.xypi.ui.components.rememberHiddenGate
 import id.xypi.ui.drawer.AlphabetRailSide
-import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
@@ -54,7 +49,9 @@ fun SettingsScreen(
     notificationsGranted: Boolean,
     serviceRunning: Boolean,
     apps: List<AppEntry>,
-    hiddenApps: List<AppEntry>,
+    allApps: List<AppEntry>,
+    hiddenKeys: Set<String>,
+    hiddenCount: Int,
     disturbingKeys: Set<String>,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
@@ -64,9 +61,9 @@ fun SettingsScreen(
     onNotificationsPermissionClick: () -> Unit,
     onToggleServiceClick: () -> Unit,
     onToggleLimitActive: (AppEntry) -> Unit,
+    onSetHidden: (AppEntry, Boolean) -> Unit,
     onRailSideChange: (AlphabetRailSide) -> Unit,
     onFontSizeChange: (FontSizeOption) -> Unit,
-    onUnhide: (AppEntry) -> Unit,
     onBack: () -> Unit,
     showSearchBar: Boolean,
     onToggleSearchBar: () -> Unit,
@@ -88,7 +85,9 @@ fun SettingsScreen(
         notificationsGranted = notificationsGranted,
         serviceRunning = serviceRunning,
         apps = apps,
-        hiddenApps = hiddenApps,
+        allApps = allApps,
+        hiddenKeys = hiddenKeys,
+        hiddenCount = hiddenCount,
         disturbingKeys = disturbingKeys,
         railSide = railSide,
         fontSize = fontSize,
@@ -98,9 +97,9 @@ fun SettingsScreen(
         onNotificationsPermissionClick = onNotificationsPermissionClick,
         onToggleServiceClick = onToggleServiceClick,
         onToggleLimitActive = onToggleLimitActive,
+        onSetHidden = onSetHidden,
         onRailSideChange = onRailSideChange,
         onFontSizeChange = onFontSizeChange,
-        onUnhide = onUnhide,
         onBack = onBack,
         showSearchBar = showSearchBar,
         onToggleSearchBar = onToggleSearchBar,
@@ -119,7 +118,9 @@ private fun SettingsContent(
     notificationsGranted: Boolean,
     serviceRunning: Boolean,
     apps: List<AppEntry>,
-    hiddenApps: List<AppEntry>,
+    allApps: List<AppEntry>,
+    hiddenKeys: Set<String>,
+    hiddenCount: Int,
     disturbingKeys: Set<String>,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
@@ -129,9 +130,9 @@ private fun SettingsContent(
     onNotificationsPermissionClick: () -> Unit,
     onToggleServiceClick: () -> Unit,
     onToggleLimitActive: (AppEntry) -> Unit,
+    onSetHidden: (AppEntry, Boolean) -> Unit,
     onRailSideChange: (AlphabetRailSide) -> Unit,
     onFontSizeChange: (FontSizeOption) -> Unit,
-    onUnhide: (AppEntry) -> Unit,
     onBack: () -> Unit,
     showSearchBar: Boolean,
     onToggleSearchBar: () -> Unit,
@@ -139,26 +140,45 @@ private fun SettingsContent(
     onRetryLoadApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showNoLockDialog by remember { mutableStateOf(false) }
+    val triggerHiddenGate = rememberHiddenGate(
+        onOpen = { onPageChange(SettingsPage.Hidden) },
+        onNoLock = { showNoLockDialog = true },
+    )
     key(page) {
-        if (page == SettingsPage.Limits) {
+        if (page == SettingsPage.Limits || page == SettingsPage.Hidden) {
             // Daftar panjang: satu LazyColumn (header ikut item pertama) agar hanya baris terlihat yang disusun.
             XypiScaffold(modifier = modifier, scrollable = false) {
-                LimitsPage(
-                    header = {
-                        BackHeader(
-                            title = stringResource(pageTitleRes(page)),
-                            onBack = { onPageChange(SettingsPage.Menu) },
-                        )
-                        Spacer(Modifier.height(Space.sm))
-                    },
-                    loadState = loadState,
-                    apps = apps,
-                    disturbingKeys = disturbingKeys,
-                    customLabels = customLabels,
-                    onToggleLimitActive = onToggleLimitActive,
-                    onRetryLoadApps = onRetryLoadApps,
-                    modifier = Modifier.weight(1f),
-                )
+                val header: @Composable () -> Unit = {
+                    BackHeader(
+                        title = stringResource(pageTitleRes(page)),
+                        onBack = { onPageChange(SettingsPage.Menu) },
+                    )
+                    Spacer(Modifier.height(Space.sm))
+                }
+                if (page == SettingsPage.Limits) {
+                    LimitsPage(
+                        header = header,
+                        loadState = loadState,
+                        apps = apps,
+                        disturbingKeys = disturbingKeys,
+                        customLabels = customLabels,
+                        onToggleLimitActive = onToggleLimitActive,
+                        onRetryLoadApps = onRetryLoadApps,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    HiddenPage(
+                        header = header,
+                        loadState = loadState,
+                        allApps = allApps,
+                        hiddenKeys = hiddenKeys,
+                        customLabels = customLabels,
+                        onSetHidden = onSetHidden,
+                        onRetryLoadApps = onRetryLoadApps,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         } else {
         XypiScaffold(modifier = modifier) {
@@ -180,11 +200,12 @@ private fun SettingsContent(
                     overlayGranted = overlayGranted,
                     notificationsGranted = notificationsGranted,
                     limitsCount = disturbingKeys.size,
-                    hiddenCount = hiddenApps.size,
+                    hiddenCount = hiddenCount,
                     railSide = railSide,
                     fontSize = fontSize,
                     showSearchBar = showSearchBar,
                     onPageChange = onPageChange,
+                    onHiddenClick = triggerHiddenGate,
                     onToggleSearchBar = onToggleSearchBar,
                 )
 
@@ -211,14 +232,13 @@ private fun SettingsContent(
                     onFontSizeChange = onFontSizeChange,
                 )
 
-                SettingsPage.Hidden -> HiddenPage(
-                    hiddenApps = hiddenApps,
-                    customLabels = customLabels,
-                    onUnhide = onUnhide,
-                )
+                SettingsPage.Hidden -> Unit
             }
         }
         }
+    }
+    if (showNoLockDialog) {
+        HiddenNoLockDialog(onDismiss = { showNoLockDialog = false })
     }
 }
 
@@ -242,6 +262,7 @@ private fun MenuPage(
     fontSize: FontSizeOption,
     showSearchBar: Boolean,
     onPageChange: (SettingsPage) -> Unit,
+    onHiddenClick: () -> Unit,
     onToggleSearchBar: () -> Unit,
 ) {
     val activePermissions = listOf(usageGranted, overlayGranted, notificationsGranted).count { it }
@@ -293,7 +314,7 @@ private fun MenuPage(
         label = stringResource(R.string.settings_hidden_title),
         labelStyle = MaterialTheme.typography.titleLarge,
         caption = stringResource(R.string.settings_limits_count, hiddenCount),
-        onClick = { onPageChange(SettingsPage.Hidden) },
+        onClick = onHiddenClick,
         labelMaxLines = 2,
     )
 }
@@ -505,34 +526,61 @@ private fun FontSizePage(
 
 @Composable
 private fun HiddenPage(
-    hiddenApps: List<AppEntry>,
+    header: @Composable () -> Unit,
+    loadState: AppLoadState,
+    allApps: List<AppEntry>,
+    hiddenKeys: Set<String>,
     customLabels: Map<String, String>,
-    onUnhide: (AppEntry) -> Unit,
+    onSetHidden: (AppEntry, Boolean) -> Unit,
+    onRetryLoadApps: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    if (hiddenApps.isEmpty()) {
-        NoteText(text = stringResource(R.string.settings_hidden_empty))
-    } else {
-        hiddenApps.forEach { entry ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = Sizes.touch)
-                    .padding(vertical = Space.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.sm),
-            ) {
-                Text(
-                    text = AppListLogic.displayLabel(entry, customLabels),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+    LazyColumn(modifier = modifier.fillMaxWidth()) {
+        item(contentType = "header") {
+            Column {
+                header()
+                NoteText(
+                    text = stringResource(R.string.settings_hidden_intro),
+                    modifier = Modifier.padding(bottom = Space.xs),
                 )
-                TextAction(
-                    label = stringResource(R.string.settings_unhide),
-                    onClick = { onUnhide(entry) },
+            }
+        }
+        when (loadState) {
+            AppLoadState.Loading -> item(contentType = "message") {
+                StateMessage(text = stringResource(R.string.common_loading_apps))
+            }
+
+            AppLoadState.Failed -> item(contentType = "message") {
+                StateMessage(
+                    text = stringResource(R.string.common_load_failed_apps),
+                    actionLabel = stringResource(R.string.common_retry),
+                    onAction = onRetryLoadApps,
                 )
+            }
+
+            is AppLoadState.Loaded -> {
+                if (allApps.isEmpty()) {
+                    item(contentType = "message") {
+                        NoteText(text = stringResource(R.string.drawer_empty))
+                    }
+                } else {
+                    items(
+                        items = allApps,
+                        key = { it.identityKey() },
+                        contentType = { "app" },
+                    ) { entry ->
+                        val hidden = entry.identityKey() in hiddenKeys
+                        TextRow(
+                            label = AppListLogic.displayLabel(entry, customLabels),
+                            labelStyle = MaterialTheme.typography.headlineSmall,
+                            statusText = stringResource(
+                                if (hidden) R.string.status_hidden else R.string.status_visible,
+                            ),
+                            statusActive = hidden,
+                            onClick = { onSetHidden(entry, !hidden) },
+                        )
+                    }
+                }
             }
         }
     }
@@ -564,14 +612,19 @@ private val PreviewApps = listOf(
     previewEntry("WhatsApp"),
 )
 
-private val PreviewHiddenApps = listOf(
+private val PreviewAllApps = listOf(
     previewEntry("Chrome"),
+    previewEntry("Instagram"),
+    previewEntry("WhatsApp"),
 )
+
+private val PreviewHiddenKeys = setOf(PreviewAllApps[0].identityKey())
 
 @Composable
 private fun SettingsPreviewContent(
     page: SettingsPage,
     fontSize: FontSizeOption,
+    loadState: AppLoadState,
 ) {
     SettingsContent(
         page = page,
@@ -581,7 +634,9 @@ private fun SettingsPreviewContent(
         notificationsGranted = true,
         serviceRunning = true,
         apps = PreviewApps,
-        hiddenApps = PreviewHiddenApps,
+        allApps = PreviewAllApps,
+        hiddenKeys = PreviewHiddenKeys,
+        hiddenCount = PreviewHiddenKeys.size,
         disturbingKeys = setOf(PreviewApps[0].identityKey()),
         railSide = AlphabetRailSide.Right,
         fontSize = fontSize,
@@ -591,13 +646,13 @@ private fun SettingsPreviewContent(
         onNotificationsPermissionClick = {},
         onToggleServiceClick = {},
         onToggleLimitActive = {},
+        onSetHidden = { _, _ -> },
         onRailSideChange = {},
         onFontSizeChange = {},
-        onUnhide = {},
         onBack = {},
         showSearchBar = true,
         onToggleSearchBar = {},
-        loadState = AppLoadState.Loaded(PreviewApps),
+        loadState = loadState,
         onRetryLoadApps = {},
     )
 }
@@ -607,10 +662,11 @@ private fun SettingsPreview(
     darkTheme: Boolean,
     page: SettingsPage,
     fontSize: FontSizeOption,
+    loadState: AppLoadState = AppLoadState.Loaded(PreviewApps),
 ) {
     XypiFontScaleProvider(fontSize) {
         XypiTheme(darkTheme = darkTheme) {
-            SettingsPreviewContent(page = page, fontSize = fontSize)
+            SettingsPreviewContent(page = page, fontSize = fontSize, loadState = loadState)
         }
     }
 }
@@ -649,4 +705,33 @@ private fun SettingsPreviewLimitsDark() {
 @Composable
 private fun SettingsPreviewLimitsLargeFont() {
     SettingsPreview(darkTheme = false, page = SettingsPage.Limits, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsPreviewHiddenLight() {
+    SettingsPreview(darkTheme = false, page = SettingsPage.Hidden, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsPreviewHiddenDark() {
+    SettingsPreview(darkTheme = true, page = SettingsPage.Hidden, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true, fontScale = 2f)
+@Composable
+private fun SettingsPreviewHiddenLargeFont() {
+    SettingsPreview(darkTheme = false, page = SettingsPage.Hidden, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsPreviewHiddenFailed() {
+    SettingsPreview(
+        darkTheme = false,
+        page = SettingsPage.Hidden,
+        fontSize = FontSizeOption.Normal,
+        loadState = AppLoadState.Failed,
+    )
 }

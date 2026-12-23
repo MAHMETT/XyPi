@@ -1,7 +1,5 @@
 package id.xypi.ui.pause
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,7 +9,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import id.xypi.R
 import id.xypi.ui.components.TextAction
 import id.xypi.ui.components.XypiDialog
-import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
 
 @Composable
@@ -37,10 +34,10 @@ fun BlockScreen(
                 label = stringResource(R.string.session_exit),
                 onClick = onExit,
             )
-            Spacer(Modifier.width(Space.xs))
             TextAction(
                 label = stringResource(R.string.session_extend),
                 onClick = onExtend,
+                emphasized = false,
             )
         },
     )

@@ -44,18 +44,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Translucent: modal melayang di atas aplikasi/drawer, bukan halaman penuh. -->
         <activity
             android:name=".ui.pause.BlockOverlayActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:label="@string/app_name"
-            android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".ui.pause.PauseActivity"
             android:exported="false"
             android:label="@string/app_name"
-            android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".ui.settings.OnboardingActivity"

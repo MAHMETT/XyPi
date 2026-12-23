@@ -7,6 +7,8 @@
     <string name="drawer_favorites_title">Favorit</string>
     <string name="status_active">Aktif</string>
     <string name="status_inactive">Mati</string>
+    <string name="status_hidden">Tersembunyi</string>
+    <string name="status_visible">Tampil</string>
     <string name="t1_title">Uji T1 — batas waktu</string>
     <string name="t1_usage_permission">Izin akses penggunaan</string>
     <string name="t1_overlay_permission">Izin tampil di atas aplikasi</string>
@@ -27,6 +29,7 @@
     <string name="limit_notification_title">Batas waktu aktif</string>
     <string name="limit_notification_text">Memantau aplikasi di depan. Ketuk untuk kembali ke xypi.</string>
     <string name="limit_notification_no_permission">Izin penggunaan belum aktif. Ketuk untuk membuka xypi.</string>
+    <string name="limit_notification_no_overlay">Izin tampil di atas aplikasi belum aktif. Ketuk untuk membuka xypi.</string>
     <string name="limit_stop">Berhenti</string>
     <string name="limit_overlay_body">Waktu %1$s habis.</string>
     <string name="limit_back">Kembali</string>
@@ -92,7 +95,13 @@
     <string name="settings_rail_left">Kiri</string>
     <string name="settings_hidden_title">Aplikasi tersembunyi</string>
     <string name="settings_hidden_empty">Tidak ada aplikasi tersembunyi.</string>
-    <string name="settings_unhide">Tampilkan</string>
+    <string name="settings_hidden_intro">Aplikasi tersembunyi tidak tampil di daftar utama. Ketuk baris untuk menyembunyikan atau menampilkan.</string>
+    <string name="hidden_empty_hint">Tekan lama aplikasi di daftar, lalu pilih Sembunyikan untuk menambahkannya.</string>
+    <string name="hidden_gate_description">Buka kunci perangkat untuk melanjutkan.</string>
+    <string name="hidden_no_lock_title">Kunci layar belum aktif</string>
+    <string name="hidden_no_lock_body">Buat kunci layar di pengaturan HP dulu untuk membuka aplikasi tersembunyi.</string>
+    <string name="pill_expand">Tampilkan aksi</string>
+    <string name="pill_collapse">Sembunyikan aksi</string>
     <string name="settings_service_start">Mulai</string>
     <string name="settings_service_inactive">Batas waktu tidak aktif. Ketuk untuk menyalakan lagi.</string>
     <string name="settings_usage_permission">Izin akses penggunaan</string>
@@ -136,6 +145,7 @@
     <string name="stats_total_label">Total</string>
     <string name="stats_error">Pemakaian gagal dimuat.</string>
     <string name="common_retry">Coba lagi</string>
+    <string name="common_close">Tutup</string>
     <string name="common_long_press_app_menu">Menu aplikasi</string>
     <string name="common_loading_apps">Memuat aplikasi...</string>
     <string name="common_load_failed_apps">Daftar aplikasi gagal dimuat.</string>

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -22,6 +23,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
@@ -29,10 +33,13 @@ import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.data.SessionLogic
 import id.xypi.data.SessionRepository
+import id.xypi.limit.ExemptPackages
+import id.xypi.limit.LimitService
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.drawer.AppDrawerScreen
 import id.xypi.ui.home.AppContextMenuSheet
 import id.xypi.ui.home.RenameDialog
+import id.xypi.ui.pause.BlockOverlayActivity
 import id.xypi.ui.pause.PauseActivity
 import id.xypi.ui.settings.OnboardingActivity
 import id.xypi.ui.settings.SettingsActivity
@@ -40,6 +47,8 @@ import id.xypi.ui.stats.StatsActivity
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
+
+private const val OPEN_ENTRY_DEBOUNCE_MS = 600L
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +73,22 @@ class MainActivity : ComponentActivity() {
                 }
                 val sessions by sessionRepository.sessions.collectAsState()
 
+                // Nomor darurat/telepon bisa berubah saat pengguna mengganti aplikasi telepon.
+                var defaultDialerPackage by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(Unit) {
+                    defaultDialerPackage = ExemptPackages.defaultDialerPackage(context)
+                }
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            defaultDialerPackage = ExemptPackages.defaultDialerPackage(context)
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+
                 // Penanda TTFD untuk Macrobenchmark: selesai setelah daftar benar-benar tampil. Tanpa efek visual.
                 var fullyDrawnReported by remember { mutableStateOf(false) }
                 LaunchedEffect(loadState, settingsLoaded) {
@@ -86,6 +111,9 @@ class MainActivity : ComponentActivity() {
                 val visibleApps = remember(appsForUi, settings) {
                     AppListLogic.visibleApps(appsForUi, settings.hiddenKeys)
                 }
+                val hiddenApps = remember(appsForUi, settings) {
+                    appsForUi.filter { it.identityKey() in settings.hiddenKeys }
+                }
                 val favorites = remember(appsForUi, settings) {
                     settings.favoriteKeys
                         .mapNotNull { key -> visibleApps.find { it.identityKey() == key } }
@@ -94,17 +122,34 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 var menuEntry by remember { mutableStateOf<AppEntry?>(null) }
                 var renameEntry by remember { mutableStateOf<AppEntry?>(null) }
+                var lastOpenEntryElapsedMs by remember { mutableStateOf(0L) }
 
                 fun openEntry(entry: AppEntry) {
-                    if (entry.identityKey() in settings.disturbingKeys) {
-                        if (SessionLogic.isActive(
-                                sessions[entry.packageName],
-                                System.currentTimeMillis(),
-                            )
-                        ) {
-                            appRepository.launchApp(entry)
-                        } else {
-                            val displayLabel = AppListLogic.displayLabel(entry, customLabels)
+                    val tapElapsedMs = SystemClock.elapsedRealtime()
+                    if (tapElapsedMs - lastOpenEntryElapsedMs < OPEN_ENTRY_DEBOUNCE_MS) return
+                    val snapshot = sessions
+                    if (!snapshot.loaded) return
+                    lastOpenEntryElapsedMs = tapElapsedMs
+
+                    if (ExemptPackages.isExempt(
+                            entry.packageName,
+                            context.packageName,
+                            defaultDialerPackage,
+                        )
+                    ) {
+                        appRepository.launchApp(entry)
+                        return
+                    }
+                    if (entry.identityKey() !in settings.disturbingKeys) {
+                        appRepository.launchApp(entry)
+                        return
+                    }
+                    val nowElapsedMs = SystemClock.elapsedRealtime()
+                    val trustRunningSegment = LimitService.isTracking
+                    val state = snapshot.states[entry.packageName]
+                    val displayLabel = AppListLogic.displayLabel(entry, customLabels)
+                    when {
+                        state == null -> {
                             val intent = Intent(context, PauseActivity::class.java).apply {
                                 putExtra(PauseActivity.EXTRA_PACKAGE_NAME, entry.packageName)
                                 putExtra(PauseActivity.EXTRA_CLASS_NAME, entry.className)
@@ -114,8 +159,19 @@ class MainActivity : ComponentActivity() {
                             }
                             context.startActivity(intent)
                         }
-                    } else {
-                        appRepository.launchApp(entry)
+                        SessionLogic.isActive(state, nowElapsedMs, trustRunningSegment) -> {
+                            appRepository.launchApp(entry)
+                        }
+                        else -> {
+                            val intent = Intent(context, BlockOverlayActivity::class.java).apply {
+                                putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, entry.packageName)
+                                putExtra(BlockOverlayActivity.EXTRA_APP_LABEL, displayLabel)
+                                putExtra(BlockOverlayActivity.EXTRA_FROM_DRAWER, true)
+                                putExtra(PauseActivity.EXTRA_CLASS_NAME, entry.className)
+                                putExtra(PauseActivity.EXTRA_PROFILE_KEY, entry.profileKey)
+                            }
+                            context.startActivity(intent)
+                        }
                     }
                 }
 
@@ -126,6 +182,7 @@ class MainActivity : ComponentActivity() {
                     AppDrawerScreen(
                         apps = visibleApps,
                         favorites = favorites,
+                        hiddenApps = hiddenApps,
                         customLabels = customLabels,
                         loadState = loadState,
                         onRetryLoadApps = { appRepository.retryLoad() },

@@ -24,6 +24,7 @@ class BlockOverlayActivity : ComponentActivity() {
     companion object {
         const val EXTRA_PACKAGE_NAME = "id.xypi.extra.PACKAGE_NAME"
         const val EXTRA_APP_LABEL = "id.xypi.extra.APP_LABEL"
+        const val EXTRA_FROM_DRAWER = "id.xypi.extra.FROM_DRAWER"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,6 +35,9 @@ class BlockOverlayActivity : ComponentActivity() {
         val appLabel = intent.getStringExtra(EXTRA_APP_LABEL)
             ?.takeIf { it.isNotBlank() }
             ?: packageName.ifBlank { "aplikasi" }
+        val className = intent.getStringExtra(PauseActivity.EXTRA_CLASS_NAME).orEmpty()
+        val profileKey = intent.getStringExtra(PauseActivity.EXTRA_PROFILE_KEY).orEmpty()
+        val fromDrawer = intent.getBooleanExtra(EXTRA_FROM_DRAWER, false)
         setContent {
             val preferences = remember { AppPreferencesRepository(applicationContext) }
             DisposableEffect(preferences) {
@@ -43,11 +47,13 @@ class BlockOverlayActivity : ComponentActivity() {
             XypiFontScaleProvider(settings.fontSize) {
             XypiTheme {
                 val leaveOverlay: () -> Unit = {
-                    startActivity(
-                        Intent(this@BlockOverlayActivity, MainActivity::class.java).addFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP,
-                        ),
-                    )
+                    if (!fromDrawer) {
+                        startActivity(
+                            Intent(this@BlockOverlayActivity, MainActivity::class.java).addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                            ),
+                        )
+                    }
                     finish()
                 }
                 BackHandler { leaveOverlay() }
@@ -59,9 +65,12 @@ class BlockOverlayActivity : ComponentActivity() {
                                 Intent(this@BlockOverlayActivity, PauseActivity::class.java)
                                     .putExtra(PauseActivity.EXTRA_PACKAGE_NAME, packageName)
                                     .putExtra(PauseActivity.EXTRA_APP_LABEL, appLabel)
-                                    .putExtra(PauseActivity.EXTRA_CLASS_NAME, "")
-                                    .putExtra(PauseActivity.EXTRA_PROFILE_KEY, "")
-                                    .putExtra(PauseActivity.EXTRA_OPEN_TARGET, false),
+                                    .putExtra(PauseActivity.EXTRA_CLASS_NAME, className)
+                                    .putExtra(PauseActivity.EXTRA_PROFILE_KEY, profileKey)
+                                    .putExtra(
+                                        PauseActivity.EXTRA_OPEN_TARGET,
+                                        fromDrawer || className.isNotBlank(),
+                                    ),
                             )
                             finish()
                         },

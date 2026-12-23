@@ -45,16 +45,18 @@ Mahasiswa sering membuka HP tanpa tujuan, lalu tertahan di video pendek atau med
 ### F3. Jeda sadar (direvisi 22 Des 2026, keputusan pemilik)
 - [ ] Membuka aplikasi bertanda "pengganggu" menampilkan modal pilihan durasi sesi: preset 15/30/60 menit atau kustom 1-120 menit. Bukan timer hitung mundur.
 - [ ] "Tidak jadi" selalu tersedia. Pilihan durasi langsung membuka aplikasi dengan izin sesi hingga durasi itu berakhir; sesi yang masih aktif membuat aplikasi bisa dibuka lagi tanpa modal sampai habis.
-- [ ] Berlaku juga bila aplikasi dibuka lewat notifikasi atau Recents (ditegakkan service).
-- [ ] Saat sesi berakhir ketika aplikasi sedang dipakai, modal dua pilihan muncul di atas aplikasi: "Perpanjang" (membuka modal pilihan durasi yang sama) dan "Keluar" (kembali ke launcher).
+- [ ] Berlaku juga bila aplikasi dibuka lewat notifikasi atau Recents (ditegakkan service). Sesi yang habis saat aplikasi dibuka dari mana pun menampilkan modal waktu habis.
+- [ ] Saat sesi berakhir ketika aplikasi sedang dipakai, modal dua pilihan muncul di atas aplikasi: "Perpanjang" (membuka modal pilihan durasi yang sama) dan "Keluar" (kembali ke launcher). "Keluar" jadi tombol utama di atas dan tebal, "Perpanjang" di bawahnya. Dari drawer, "Keluar" kembali ke drawer; dari service, kembali ke launcher; "Perpanjang" kembali ke aplikasi target.
+- [ ] Sesi disimpan per paket dan dipakai bersama lintas profil. Segmen berhenti saat pengguna meninggalkan aplikasi dan lanjut saat dibuka lagi; waktu tidak terpakai saat service mati, HP reboot, atau jam diubah.
 - [ ] Di Pengaturan, halaman "Batas aplikasi" hanya berisi toggle aktif/tidak per aplikasi (tanpa pemilih menit), dan pengaturan jeda sadar berada di dalamnya sebagai satu alur yang sama: aplikasi aktif membuka modal sesi di atas.
 - [ ] Tidak ada lagi halaman Jeda terpisah dan tidak ada hitung mundur detik.
 
 ### F4. Batas waktu harian (digantikan sesi, 22 Des 2026)
 - [ ] Batas menit harian per aplikasi (15/30/60/kustom, reset tengah malam, "Tambah 5 menit") **digantikan** oleh sistem sesi F3 sebagai satu satunya penegakan. Keputusan pemilik: pengguna dapat memperpanjang sesi berulang kali lewat modal Perpanjang.
 - [ ] Data batas harian lama dibiarkan dormant di penyimpanan dan tidak lagi ditegakkan.
-- [ ] Jika izin dicabut atau layanan dimatikan sistem, pengguna diberi tahu dengan jelas.
-- [ ] Telepon, kontak darurat, Pengaturan, dan launcher ini tidak bisa diblokir.
+- [ ] Layanan batas waktu hanya dinyalakan manual; tanpa autostart atau boot otomatis.
+- [ ] Jika izin akses penggunaan dicabut, layanan dimatikan sistem, atau izin tampil di atas aplikasi hilang saat modal tertunda, pengguna diberi tahu lewat notifikasi.
+- [ ] Telepon, kontak, kontak darurat, Pengaturan, dan launcher ini tidak bisa diblokir.
 
 ### F5. Onboarding
 - [ ] Jadikan launcher default, pilih favorit, pilih pengganggu.

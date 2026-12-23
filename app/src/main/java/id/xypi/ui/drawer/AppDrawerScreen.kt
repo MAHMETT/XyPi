@@ -1,6 +1,15 @@
 package id.xypi.ui.drawer
 
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,10 +31,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -47,6 +58,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -59,11 +71,16 @@ import id.xypi.R
 import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
+import id.xypi.data.FontSizeOption
+import id.xypi.ui.components.HiddenNoLockDialog
 import id.xypi.ui.components.StateMessage
 import id.xypi.ui.components.TextRow
 import id.xypi.ui.components.XypiScaffold
+import id.xypi.ui.components.rememberHiddenGate
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
+import id.xypi.ui.theme.XypiFontScaleProvider
+import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -82,6 +99,7 @@ private data class DrawerSection(
 fun AppDrawerScreen(
     apps: List<AppEntry>,
     favorites: List<AppEntry>,
+    hiddenApps: List<AppEntry>,
     customLabels: Map<String, String>,
     showSearchBar: Boolean,
     loadState: AppLoadState,
@@ -147,6 +165,19 @@ fun AppDrawerScreen(
     val activeLetterState = remember(listState, itemSections) {
         derivedStateOf { itemSections.getOrNull(listState.firstVisibleItemIndex) }
     }
+
+    var pillExpanded by remember { mutableStateOf(false) }
+    var hiddenSheetOpen by remember { mutableStateOf(false) }
+    var noLockDialogOpen by remember { mutableStateOf(false) }
+    val triggerHiddenGate = rememberHiddenGate(
+        onOpen = {
+            pillExpanded = false
+            hiddenSheetOpen = true
+        },
+        onNoLock = { noLockDialogOpen = true },
+    )
+    // Terdaftar setelah BackHandler akar MainActivity: LIFO membuat pill menang saat melebar.
+    BackHandler(enabled = pillExpanded) { pillExpanded = false }
 
     XypiScaffold(
         scrollable = false,
@@ -311,13 +342,35 @@ fun AppDrawerScreen(
                 }
             }
             DrawerPill(
-                onOpenStats = onOpenStats,
-                onOpenSettings = onOpenSettings,
+                expanded = pillExpanded,
+                onExpandedChange = { pillExpanded = it },
+                onOpenHidden = triggerHiddenGate,
+                onOpenStats = {
+                    pillExpanded = false
+                    onOpenStats()
+                },
+                onOpenSettings = {
+                    pillExpanded = false
+                    onOpenSettings()
+                },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = Space.sm, bottom = Space.sm),
             )
         }
+    }
+    if (hiddenSheetOpen) {
+        HiddenAppsSheet(
+            hiddenApps = hiddenApps,
+            customLabels = customLabels,
+            loadState = loadState,
+            onRetryLoadApps = onRetryLoadApps,
+            onAppClick = onAppClick,
+            onDismiss = { hiddenSheetOpen = false },
+        )
+    }
+    if (noLockDialogOpen) {
+        HiddenNoLockDialog(onDismiss = { noLockDialogOpen = false })
     }
 }
 
@@ -401,66 +454,148 @@ private fun DrawerSearchBar(
 
 @Composable
 private fun DrawerPill(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onOpenHidden: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val animationsEnabled = remember(context) {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) != 0f
+    }
+    // shortcut: skala animasi dibaca sekali per pill; perubahan pengaturan sistem terlihat setelah drawer dibuka ulang.
+    val transitionState = remember { MutableTransitionState(expanded) }
+    transitionState.targetState = expanded
+    val settled = transitionState.currentState == expanded
+    val enter = if (animationsEnabled) {
+        fadeIn(tween(120)) + expandHorizontally(tween(120), expandFrom = Alignment.End)
+    } else {
+        fadeIn(snap()) + expandHorizontally(snap(), expandFrom = Alignment.End)
+    }
+    val exit = if (animationsEnabled) {
+        fadeOut(tween(120)) + shrinkHorizontally(tween(120), shrinkTowards = Alignment.End)
+    } else {
+        fadeOut(snap()) + shrinkHorizontally(snap(), shrinkTowards = Alignment.End)
+    }
+    val settingsDescription = stringResource(R.string.settings_title)
     Row(
         modifier = modifier
-            .height(52.dp)
-            .clip(CircleShape)
+            .height(Sizes.pillButton)
+            .clip(XypiShapes.pill)
             .background(MaterialTheme.colorScheme.background)
-            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+            .border(
+                Sizes.pillDividerWidth,
+                MaterialTheme.colorScheme.outline,
+                XypiShapes.pill,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val statsDescription = stringResource(R.string.stats_title)
+        val toggleDescription = stringResource(
+            if (expanded) R.string.pill_collapse else R.string.pill_expand,
+        )
         PillButton(
-            onClick = onOpenStats,
-            modifier = Modifier.semantics { contentDescription = statsDescription },
+            onClick = { onExpandedChange(!expanded) },
+            enabled = settled,
+            modifier = Modifier.semantics { contentDescription = toggleDescription },
         ) {
-            Row(
-                modifier = Modifier.height(18.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                listOf(8, 12, 18).forEach { barHeight ->
-                    Box(
-                        modifier = Modifier
-                            .width(4.dp)
-                            .height(barHeight.dp)
-                            .background(MaterialTheme.colorScheme.onBackground),
+            Icon(
+                imageVector = if (expanded) {
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight
+                } else {
+                    Icons.AutoMirrored.Filled.KeyboardArrowLeft
+                },
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(Sizes.icon),
+            )
+        }
+        AnimatedVisibility(
+            visibleState = transitionState,
+            enter = enter,
+            exit = exit,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PillDivider()
+                val hiddenDescription = stringResource(R.string.settings_hidden_title)
+                PillButton(
+                    onClick = onOpenHidden,
+                    enabled = settled,
+                    modifier = Modifier.semantics { contentDescription = hiddenDescription },
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(Sizes.icon),
+                    )
+                }
+                val statsDescription = stringResource(R.string.stats_title)
+                PillButton(
+                    onClick = onOpenStats,
+                    enabled = settled,
+                    modifier = Modifier.semantics { contentDescription = statsDescription },
+                ) {
+                    Row(
+                        modifier = Modifier.height(18.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        listOf(8, 12, 18).forEach { barHeight ->
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(barHeight.dp)
+                                    .background(MaterialTheme.colorScheme.onBackground),
+                            )
+                        }
+                    }
+                }
+                PillDivider()
+                PillButton(
+                    onClick = onOpenSettings,
+                    enabled = settled,
+                    modifier = Modifier.semantics { contentDescription = settingsDescription },
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(Sizes.icon),
                     )
                 }
             }
         }
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .height(24.dp)
-                .background(MaterialTheme.colorScheme.outline),
-        )
-        PillButton(onClick = onOpenSettings) {
-            Icon(
-                imageVector = Icons.Filled.Settings,
-                contentDescription = stringResource(R.string.settings_title),
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(20.dp),
-            )
-        }
     }
+}
+
+@Composable
+private fun PillDivider() {
+    Box(
+        modifier = Modifier
+            .width(Sizes.pillDividerWidth)
+            .height(Sizes.pillDividerHeight)
+            .background(MaterialTheme.colorScheme.outline),
+    )
 }
 
 @Composable
 private fun PillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Box(
         modifier = modifier
-            .size(52.dp)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .size(Sizes.pillButton)
+            .clip(XypiShapes.pill)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         content()
@@ -498,6 +633,7 @@ private fun AppDrawerPreviewContent() {
     AppDrawerScreen(
         apps = PreviewApps,
         favorites = PreviewFavorites,
+        hiddenApps = listOf(PreviewApps[1]),
         customLabels = PreviewCustomLabels,
         showSearchBar = true,
         loadState = AppLoadState.Loaded(PreviewApps),
@@ -516,6 +652,7 @@ private fun AppDrawerPreviewFailed() {
         AppDrawerScreen(
             apps = emptyList(),
             favorites = emptyList(),
+            hiddenApps = emptyList(),
             customLabels = emptyMap(),
             showSearchBar = true,
             loadState = AppLoadState.Failed,
@@ -550,6 +687,67 @@ private fun AppDrawerPreviewLargeFont() {
     XypiTheme(darkTheme = false) {
         AppDrawerPreviewContent()
     }
+}
+
+@Composable
+private fun DrawerPillPreviewContent(
+    expanded: Boolean,
+    darkTheme: Boolean,
+    fontSize: FontSizeOption = FontSizeOption.Normal,
+) {
+    XypiTheme(darkTheme = darkTheme) {
+        XypiFontScaleProvider(fontSize) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(Space.sm),
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                DrawerPill(
+                    expanded = expanded,
+                    onExpandedChange = {},
+                    onOpenHidden = {},
+                    onOpenStats = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 260, heightDp = 80)
+@Composable
+private fun DrawerPillPreviewCollapsedLight() {
+    DrawerPillPreviewContent(expanded = false, darkTheme = false)
+}
+
+@Preview(showBackground = true, widthDp = 260, heightDp = 80)
+@Composable
+private fun DrawerPillPreviewExpandedLight() {
+    DrawerPillPreviewContent(expanded = true, darkTheme = false)
+}
+
+@Preview(showBackground = true, widthDp = 260, heightDp = 80)
+@Composable
+private fun DrawerPillPreviewExpandedDark() {
+    DrawerPillPreviewContent(expanded = true, darkTheme = true)
+}
+
+@Preview(showBackground = true, widthDp = 260, heightDp = 80, fontScale = 2f)
+@Composable
+private fun DrawerPillPreviewExpandedLargeFont() {
+    DrawerPillPreviewContent(expanded = true, darkTheme = false)
+}
+
+@Preview(showBackground = true, widthDp = 260, heightDp = 80)
+@Composable
+private fun DrawerPillPreviewExpandedExtraLarge() {
+    DrawerPillPreviewContent(
+        expanded = true,
+        darkTheme = false,
+        fontSize = FontSizeOption.ExtraLarge,
+    )
 }
 
 @Composable

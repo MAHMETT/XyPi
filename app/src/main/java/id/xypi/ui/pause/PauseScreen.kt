@@ -3,7 +3,6 @@ package id.xypi.ui.pause
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -11,7 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -38,7 +37,7 @@ fun PauseScreen(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var customText by remember { mutableStateOf("") }
+    var customText by rememberSaveable { mutableStateOf("") }
     val customMinutes = SessionDurationLogic.customMinutesOrNull(customText)
     val customInvalid = customText.isNotEmpty() && customMinutes == null
 
@@ -92,11 +91,11 @@ fun PauseScreen(
                 label = stringResource(R.string.pause_cancel),
                 onClick = onCancel,
             )
-            Spacer(Modifier.width(Space.xs))
             TextAction(
                 label = stringResource(R.string.pause_open),
                 onClick = { customMinutes?.let(onChoose) },
                 enabled = customMinutes != null,
+                emphasized = false,
             )
         },
     )

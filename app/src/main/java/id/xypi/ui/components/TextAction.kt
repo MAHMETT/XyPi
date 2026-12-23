@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.xypi.ui.theme.Sizes
@@ -28,6 +29,7 @@ fun TextAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    emphasized: Boolean = true,
 ) {
     TextButton(
         onClick = onClick,
@@ -42,6 +44,7 @@ fun TextAction(
         Text(
             text = label,
             style = MaterialTheme.typography.titleLarge,
+            fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Normal,
         )
     }
 }
@@ -83,6 +86,8 @@ private fun TextActionPreviewContent(darkTheme: Boolean) {
                 .padding(Sizes.pageMargin),
         ) {
             TextAction(label = "Simpan", onClick = {})
+            Spacer(Modifier.height(Space.xs))
+            TextAction(label = "Perpanjang", onClick = {}, emphasized = false)
             Spacer(Modifier.height(Space.xs))
             TextAction(label = "Batal", onClick = {}, enabled = false)
             Spacer(Modifier.height(Space.sm))

@@ -3,19 +3,17 @@ package id.xypi.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
@@ -29,7 +27,7 @@ fun XypiDialog(
     title: String,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
-    actions: @Composable RowScope.() -> Unit,
+    actions: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
         Surface(
@@ -52,11 +50,13 @@ fun XypiDialog(
                     content()
                 }
                 Spacer(Modifier.height(Space.md))
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    content = actions,
-                )
+                    verticalArrangement = Arrangement.spacedBy(Space.xs),
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    actions()
+                }
             }
         }
     }
@@ -74,9 +74,8 @@ private fun XypiDialogPreviewLight() {
                 NoteText("Pilih durasi untuk membuka aplikasi ini.")
             },
             actions = {
-                TextAction(label = "Buka", onClick = {})
-                Spacer(Modifier.width(Space.xs))
                 TextAction(label = "Tidak jadi", onClick = {})
+                TextAction(label = "Buka", onClick = {}, emphasized = false)
             },
         )
     }

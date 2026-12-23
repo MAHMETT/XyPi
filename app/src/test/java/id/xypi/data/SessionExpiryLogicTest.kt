@@ -14,14 +14,34 @@ class SessionLogicTest {
 
     @Test
     fun remainingMsWithRunningSegmentDecreases() {
-        val state = SessionState(remainingMs = 60_000L, segmentStartedAtMs = 1_000L)
+        val state = SessionState(remainingMs = 60_000L, segmentStartedAtElapsedMs = 1_000L)
         assertEquals(59_000L, SessionLogic.remainingMs(state, 2_000L))
     }
 
     @Test
     fun remainingMsClampsAtZeroWhenSegmentExceedsRemaining() {
-        val state = SessionState(remainingMs = 5_000L, segmentStartedAtMs = 1_000L)
+        val state = SessionState(remainingMs = 5_000L, segmentStartedAtElapsedMs = 1_000L)
         assertEquals(0L, SessionLogic.remainingMs(state, 10_000L))
+    }
+
+    @Test
+    fun remainingMsWithNegativeElapsedKeepsFullRemaining() {
+        val state = SessionState(remainingMs = 10_000L, segmentStartedAtElapsedMs = 5_000L)
+        assertEquals(10_000L, SessionLogic.remainingMs(state, 4_000L))
+    }
+
+    @Test
+    fun remainingMsNeverExceedsStoredRemaining() {
+        val state = SessionState(remainingMs = 10_000L, segmentStartedAtElapsedMs = 5_000L)
+        assertEquals(10_000L, SessionLogic.remainingMs(state, 5_000L))
+    }
+
+    @Test
+    fun remainingMsIgnoresRunningSegmentWhenNotTrusted() {
+        val state = SessionState(remainingMs = 10_000L, segmentStartedAtElapsedMs = 1_000L)
+        assertEquals(10_000L, SessionLogic.remainingMs(state, 50_000L, trustRunningSegment = false))
+        assertTrue(SessionLogic.isActive(state, 50_000L, trustRunningSegment = false))
+        assertFalse(SessionLogic.isActive(state, 50_000L))
     }
 
     @Test
@@ -44,25 +64,36 @@ class SessionLogicTest {
     fun startedDoesNotOverwriteRunningSegment() {
         val paused = SessionState(remainingMs = 10_000L)
         assertEquals(
-            SessionState(remainingMs = 10_000L, segmentStartedAtMs = 1_000L),
+            SessionState(remainingMs = 10_000L, segmentStartedAtElapsedMs = 1_000L),
             SessionLogic.started(paused, 1_000L),
         )
-        val running = SessionState(remainingMs = 10_000L, segmentStartedAtMs = 1_000L)
+        val running = SessionState(remainingMs = 10_000L, segmentStartedAtElapsedMs = 1_000L)
         assertEquals(running, SessionLogic.started(running, 5_000L))
     }
 
     @Test
     fun pausedSubtractsSegmentAndClearsStart() {
-        val running = SessionState(remainingMs = 10_000L, segmentStartedAtMs = 1_000L)
+        val running = SessionState(remainingMs = 10_000L, segmentStartedAtElapsedMs = 1_000L)
         assertEquals(
-            SessionState(remainingMs = 7_000L, segmentStartedAtMs = null),
+            SessionState(remainingMs = 7_000L, segmentStartedAtElapsedMs = null),
             SessionLogic.paused(running, 4_000L),
         )
     }
 
     @Test
     fun pausedWithNullSegmentIsUnchanged() {
-        val paused = SessionState(remainingMs = 10_000L, segmentStartedAtMs = null)
+        val paused = SessionState(remainingMs = 10_000L, segmentStartedAtElapsedMs = null)
         assertEquals(paused, SessionLogic.paused(paused, 99_000L))
+    }
+
+    @Test
+    fun normalizedOnServiceStartFreezesRunningSegment() {
+        val running = SessionState(remainingMs = 10_000L, segmentStartedAtElapsedMs = 1_000L)
+        assertEquals(
+            SessionState(remainingMs = 10_000L, segmentStartedAtElapsedMs = null),
+            SessionLogic.normalizedOnServiceStart(running),
+        )
+        val paused = SessionState(remainingMs = 10_000L, segmentStartedAtElapsedMs = null)
+        assertEquals(paused, SessionLogic.normalizedOnServiceStart(paused))
     }
 }

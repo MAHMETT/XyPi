@@ -6,7 +6,7 @@ HP terasa seperti indeks di belakang buku: tenang, teratur, cepat dicari. Hierar
 **Satu elemen khas:** rel huruf. Sisanya dibuat sediam mungkin.
 
 ## Prinsip
-1. Teks adalah antarmuka: tanpa ikon, logo, kartu, bayangan, atau gradasi.
+1. Teks adalah antarmuka: tanpa logo, kartu, bayangan, atau gradasi; ikon hanya untuk tombol aksi.
 2. Rata kiri, dalam jangkauan jempol.
 3. Tidak ada yang meminta perhatian: tanpa badge, angka merah, atau animasi otomatis.
 4. Bahasa netral, tidak menghakimi.
@@ -51,18 +51,24 @@ Semua aplikasi adalah tampilan utama (tidak ada Home terpisah)
 │ Camera           │  E
 │ Chrome           │  G
 └──────────────────┘
-Pengaturan: ikon saja melayang di pojok kanan bawah.
+Pill aksi: panah kecil melayang di pojok kanan bawah; ketuk untuk melebar ke kiri berisi sembunyikan, aplikasi tersembunyi, waktu layar, dan pengaturan.
 
-Jeda (modal sesi)        Waktu habis
-┌──────────────────┐     ┌──────────────────┐
-│ Buka Instagram?  │     │ Waktu Instagram  │
-│ 15 menit         │     │ hari ini habis.  │
-│ 30 menit         │     │ 30 dari 30 menit │
-│ 60 menit         │     │                  │
-│ Kustom           │     │ Kembali          │
-│ Tidak jadi       │     │ Tambah 5 menit   │
-└──────────────────┘     └──────────────────┘
-Sesi berakhir: modal yang sama di atas aplikasi berisi "Perpanjang" dan "Keluar".
+Jeda (pilih durasi)        Waktu habis
+┌────────────────────┐     ┌────────────────────┐
+│ Buka Instagram?    │     │ Waktu Instagram    │
+│ Pilih durasi untuk │     │ habis.             │
+│ membuka aplikasi   │     │ Sesi untuk         │
+│ ini.               │     │ aplikasi ini sudah │
+│                    │     │ berakhir.          │
+│ 15 menit           │     │                    │
+│ 30 menit           │     │             Keluar │
+│ 60 menit           │     │         Perpanjang │
+│ Kustom             │     └────────────────────┘
+│ Menit (1-120)      │
+│                    │
+│         Tidak jadi │
+│               Buka │
+└────────────────────┘
 ```
 
 ## Rel huruf (direvisi 22 Des 2026, keputusan pemilik)
@@ -76,25 +82,31 @@ Sesi berakhir: modal yang sama di atas aplikasi berisi "Perpanjang" dan "Keluar"
 
 ## Gerak
 - Transisi layar: fade 120 ms. Gelombang rel: pegas tanpa pantulan.
-- Jeda: modal pilihan muncul tanpa animasi masuk yang berlebihan; pilihan waktu habis langsung membuka aplikasi.
+- Jeda: modal pilihan dan modal waktu habis muncul tanpa animasi masuk. Meninggalkan aplikasi menjeda waktu; membukanya kembali melanjutkan sisa waktu.
 - Hormati pengaturan "hapus animasi" di sistem.
 
 ## Komponen
 - **Item aplikasi:** teks penuh selebar baris; ditekan = latar `line`.
 - **Menu tekan lama:** bottom sheet berisi daftar teks.
-- **Tombol:** teks `title`. Aksi yang dianjurkan diletakkan di atas dan ditebalkan.
+- **Tombol:** teks `title`. Aksi yang dianjurkan di urutan pertama dan ditebalkan; aksi sekunder di bawahnya dengan ukuran sama dan bobot normal.
 - **Toggle:** kata "Aktif" / "Mati".
 - **Search bar:** garis bawah teks di atas daftar dengan ikon cari di kanan; teks placeholder "Cari aplikasi". Mengetik menyaring daftar menjadi daftar datar hasil pencarian dengan debounce 120 ms agar hardware tidak terbebani keystroke cepat. Bisa dimatikan dari Pengaturan.
 - **Ukuran font:** pengaturan Kecil/Normal/Besar/Sangat besar mengalikan density global, sehingga font, ikon, input, dan tinggi baris daftar semuanya ikut membesar atau mengecil bersama. Halaman pengaturannya menampilkan pratinjau langsung.
 - **Navigasi kembali:** tombol kembali di halaman Pengaturan dan Waktu layar berupa ikon panah kecil icon-only di kiri atas (area sentuh 48 dp), bukan baris teks sebesar judul. Tombol kembali sistem pada subhalaman Pengaturan kembali ke menu Pengaturan.
-- **Pill kanan bawah:** satu wadah melayang berisi dua ikon saja, statistik (batang) dan Pengaturan (gear), untuk membuka halaman Waktu layar dan Pengaturan.
+- **Pill kanan bawah:** satu wadah melayang. Saat ciut hanya tombol panah kiri "Tampilkan aksi"; ketuk untuk melebar ke kiri menjadi [panah kanan "Sembunyikan aksi"] | [gembok "Aplikasi tersembunyi"] [batang "Waktu layar"] | [gear "Pengaturan"]. Garis pemisah hanya sesudah tombol ciut dan sesudah statistik. Tombol panah adalah satu simpul yang sama saat ciut dan melebar agar fokus TalkBack tidak hilang. Melebar dan menciut dengan fade dan lebar 120 ms, seketika bila animasi sistem dimatikan. Selama transisi tombol aksi diabaikan. Waktu layar dan Pengaturan menciut lalu membuka tujuannya; gembok tidak menciut, hanya membuka sheet setelah kunci layar terverifikasi (batal berarti pill tetap melebar). Tombol kembali sistem menciutkan pill saat melebar.
+- **Aplikasi tersembunyi:** aplikasi yang disembunyikan lewat menu tekan lama tidak tampil di daftar utama. Gembok di pill dan baris "Aplikasi tersembunyi" di Pengaturan membuka gerbang kunci layar: tanpa kunci layar aktif muncul dialog "Kunci layar belum aktif" dengan tombol "Tutup"; dengan kunci layar muncul prompt kunci sistem "Buka kunci perangkat untuk melanjutkan.". Kunci yang dibatalkan tidak mengubah apa pun. Setelah kunci berhasil, launcher menciutkan pill lalu membuka sheet aplikasi tersembunyi; ketuk baris membuka aplikasinya lewat jalur biasa. Sheet punya keadaan memuat, gagal dengan "Coba lagi", dan kosong dengan petunjuk tekan lama. Halaman Pengaturan "Aplikasi tersembunyi" menampilkan semua aplikasi dengan status "Tersembunyi" (tebal) atau "Tampil"; ketuk baris membalik statusnya.
 - **Waktu layar (anti brainrot):** total pada rentang terpilih, tren 7 hari sebagai bar vertikal, aplikasi paling dipakai (donut monokrom grayscale + daftar), dan porsi pengganggu vs lainnya sebagai busur setengah lingkaran. Rentang dipilih lewat dropdown dinamis: 1 jam terakhir, 3 jam terakhir, 12 jam terakhir, 1 hari terakhir, Kemarin, 7 hari, dan 30 hari. Rentang di bawah satu hari dan Kemarin dihitung dari event foreground (akurat per detik), rentang hari dihitung dari bucket harian UsageStats. Semua angka dari UsageStats di perangkat, tanpa gradasi.
 
 ## Teks antarmuka
 | Situasi | Teks |
 |---|---|
 | Favorit kosong | Tekan lama aplikasi untuk menambah favorit. |
+| Aplikasi tersembunyi kosong | Tidak ada aplikasi tersembunyi. Tekan lama aplikasi di daftar, lalu pilih Sembunyikan untuk menambahkannya. |
+| Halaman Aplikasi tersembunyi | Aplikasi tersembunyi tidak tampil di daftar utama. Ketuk baris untuk menyembunyikan atau menampilkan. |
+| Gerbang kunci | Buka kunci perangkat untuk melanjutkan. |
+| Kunci layar belum aktif | Buat kunci layar di pengaturan HP dulu untuk membuka aplikasi tersembunyi. |
 | Izin dibutuhkan | Untuk menghitung waktu pakai, izinkan akses penggunaan. Data tetap di HP ini. |
+| Izin tampil di atas aplikasi belum aktif | Izin tampil di atas aplikasi belum aktif. Ketuk untuk membuka xypi. |
 | Layanan mati | Batas waktu tidak aktif. Ketuk untuk menyalakan lagi. |
 
 ## Checklist UI
