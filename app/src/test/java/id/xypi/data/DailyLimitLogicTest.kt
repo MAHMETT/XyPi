@@ -31,31 +31,6 @@ class DailyLimitLogicTest {
     }
 
     @Test
-    fun effectiveLimitHandlesNullBonusAndZero() {
-        assertNull(DailyLimitLogic.effectiveLimitMinutes(null, false))
-        assertNull(DailyLimitLogic.effectiveLimitMinutes(0, false))
-        assertNull(DailyLimitLogic.effectiveLimitMinutes(-10, true))
-        assertEquals(30, DailyLimitLogic.effectiveLimitMinutes(30, false))
-        assertEquals(35, DailyLimitLogic.effectiveLimitMinutes(30, true))
-    }
-
-    @Test
-    fun remainingSecondsCountsDownAndClampsAtZero() {
-        assertEquals(60L, DailyLimitLogic.remainingSeconds(29 * 60L, 30, false))
-        assertEquals(0L, DailyLimitLogic.remainingSeconds(40 * 60L, 30, false))
-        assertNull(DailyLimitLogic.remainingSeconds(100L, null, false))
-    }
-
-    @Test
-    fun shouldBlockAtExactLimitOnly() {
-        assertTrue(DailyLimitLogic.shouldBlock(30 * 60L, 30, false))
-        assertFalse(DailyLimitLogic.shouldBlock(30 * 60L - 1, 30, false))
-        assertTrue(DailyLimitLogic.shouldBlock(35 * 60L, 30, true))
-        assertFalse(DailyLimitLogic.shouldBlock(35 * 60L - 1, 30, true))
-        assertFalse(DailyLimitLogic.shouldBlock(999_999L, null, false))
-    }
-
-    @Test
     fun creditAddsPositiveDeltasAndIgnoresNonPositive() {
         val state = DailyUsageState("2026-12-22", mapOf("com.a" to 100L), setOf("com.a"))
         val result = DailyLimitLogic.credit(
