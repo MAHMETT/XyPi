@@ -143,3 +143,49 @@ idle dan layar mati 90 detik, layanan diaktifkan dari Pengaturan →
 
 Urutan final dan perincian tiap commit mengikuti angka awal dari perangkat.
 Perubahan yang tidak memberi perbaikan terukur dibatalkan (TAHAP 3).
+
+## Hasil TAHAP 2–3 (23 Des 2026, Redmi 9, metode sama)
+
+Commit: C1 `f3d57a1`, C2 `02f8bd2` (+revisi & C3 `b86ef87`), C4 `1298e8a`,
+C5 `5adff6d`. C6 tidak selesai (lihat bawah).
+
+| Metrik | Sebelum | Sesudah | Target | Keterangan |
+|---|---|---|---|---|
+| Cold start TTID (median) | 712 ms | **600 ms** (last-10 585 ms) | < 500 ms | Membaik ~16%, target belum tercapai. A/B sesi-sama C2: 675→620 ms. |
+| Proses → daftar tampil | ±615 ms | **561 ms** | — | Membaik ~9%. Biaya dominan tetap inisialisasi proses+Compose. |
+| Frame scroll P99 | 32 ms (41/108 > 16,7 ms) | **15 ms** (1/112) | < 16,7 ms | **Terpenuhi** (sesi C4; kode drawer tidak berubah sesudahnya). |
+| Frame seret rel P99 | 77 ms (143/274 > 16,7 ms) | **21 ms** (12/332) | < 16,7 ms | Membaik besar; P99 masih sedikit di atas anggaran. |
+| PSS diam | 78.697 KB (sesi stabil, drawer) | 105.164 KB (sesi akhir, onboarding di depan, mmap apk/dex baru resident) | < 80 MB | **Tidak sebanding kondisi** — tidak diklaim lolos/gagal. PSS mmap apk/dex sangat volatil antar-sesi (sampel sesaat 223 MB). |
+| CPU diam layanan mati | ~0,8% rata-rata sampel | 0,0% (3 sampel) | ≈ 0% | Mendekati nol. |
+| CPU layar mati 90 dtk (layanan aktif) | +0,20 dtk | +0,65 dtk | tanpa kerja | Keduanya <1%; jendela pendek dikalahkan noise wakeup notifikasi. Loop kini terbukti suspend di `receive()` (tanpa IPC/tulis file); tidak diklaim sebagai perbaikan CPU terukur. |
+| APK rilis | 1.728.810 byte | 1.734.746 byte | < 5 MB | Tetap jauh di bawah target. |
+
+Keputusan TAHAP 3: semua commit dipertahankan. C2/C3 perbaikan cold-start-nya
+kecil tetapi manfaat utamanya di kelasnya (cache-first, delta per paket,
+anti sweep-storm, satu repository) dan tidak ada regresi terukur. C4
+perbaikan frame-nya besar dan terukur. C1 memenuhi syarat eksplisit
+pengguna (berhenti memantau saat layar mati) dengan enforcement terverifikasi
+di perangkat (modal sesi muncul di atas TikTok). Tidak ada perubahan yang
+memberi regresi terukur, jadi tidak ada yang dibatalkan.
+
+### C6 Baseline Profile: terblokir di perangkat ini
+
+- Plugin `androidx.baselineprofile` 1.5.0 tidak kompatibel dengan AGP 9.5.2
+  di sini (variant plugin tidak mendaftarkan atribut yang diminta consumer;
+  build app gagal resolusi) — plugin sudah di-revert, build kembali hijau.
+- Generator dijalankan langsung sebagai instrumented test: library
+  Macrobenchmark mencopot aplikasi dan me-reset data tiap run di API 33,
+  onboarding baru (langkah wajib launcher default) tidak bisa dilewati
+  dengan andal dari test, dan `traced_probes` crash membuat trace Perfetto
+  kosong. Koleksi profil tidak menghasilkan berkas.
+- Yang disimpan: `BaselineProfileBenchmark.kt` (generator untuk perangkat
+  API 34+ yang sehat) dan profil tangan 5 aturan yang tetap berlaku.
+  Angka keuntungan Baseline Profile **tidak diklaim** — belum diukur.
+
+### Keadaan perangkat setelah pengujian
+
+Aplikasi terinstall varian benchmark (kode terkini). Onboarding belum selesai
+(keadaan awal sesi), tidak ada aplikasi pengganggu terpasang dari pengujian,
+layanan batas waktu mati, launcher default HP tidak diubah. Izin yang saya
+berikan via adb untuk pengujian layanan (usage access, overlay, notifikasi)
+masih aktif — cabut dari Pengaturan Android bila tidak diinginkan.
