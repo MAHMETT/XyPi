@@ -125,24 +125,6 @@ class AppPreferencesRepository(context: Context) {
         }
     }
 
-    suspend fun setPauseDurationSeconds(seconds: Int) {
-        appContext.dataStore.edit { prefs ->
-            prefs[pauseDurationSecondsKey] = UserAppSettingsLogic.normalizedPauseDuration(seconds)
-        }
-    }
-
-    suspend fun setLimitMinutes(packageName: String, minutes: Int?) {
-        appContext.dataStore.edit { prefs ->
-            val limits = UserAppSettingsLogic.decodeLimitMap(prefs[appLimitsKey].orEmpty()).toMutableMap()
-            if (minutes == null || minutes <= 0) {
-                limits.remove(packageName)
-            } else {
-                limits[packageName] = minutes.coerceIn(1, 1440)
-            }
-            prefs[appLimitsKey] = UserAppSettingsLogic.encodeLimitMap(limits)
-        }
-    }
-
     suspend fun setOnboardingCompleted(value: Boolean) {
         appContext.dataStore.edit { prefs ->
             prefs[onboardingCompletedKey] = value
