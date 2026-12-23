@@ -4,10 +4,12 @@ This changelog is written for everyone, not only developers. It records what cha
 
 ## Unreleased
 
+## v0.8.0 - 2026-12-23
+
 ### Language
 
 - A new **Language** page in Settings lets you follow your phone's language or choose the app language yourself. Choosing a language by hand is available on Android 13 and newer; older versions follow the phone's language.
-- Indonesian stays the fallback language. A complete English version exists as a draft and will ship only after a native-speaker review, so it is not in v0.7.4 yet.
+- Indonesian stays the fallback language. English is included in this release as a first draft and will be improved after native-speaker review.
 - Duration labels such as "1 hour" and "3 days" now use the correct wording for each language, and the time-limit notification follows the language you picked.
 
 ## v0.7.4 - 2026-12-23
