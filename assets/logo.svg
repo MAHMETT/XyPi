@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="XyPi logo">
+  <rect width="512" height="512" rx="112" fill="#000000"/>
+  <g transform="scale(4.74074)" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round">
+    <path d="M30,30 C54,42 54,66 30,78 M78,30 C54,42 54,66 78,78"/>
+  </g>
+</svg>

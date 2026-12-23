@@ -12,8 +12,8 @@ android {
         applicationId = "id.xypi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 74
+        versionName = "0.7.4"
     }
 
     compileOptions {
