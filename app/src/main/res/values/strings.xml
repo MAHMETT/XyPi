@@ -110,6 +110,7 @@
     <string name="settings_limits_count">%1$d aplikasi</string>
     <string name="settings_permissions_summary">%1$d dari 3 aktif</string>
     <string name="drawer_search_hint">Cari aplikasi</string>
+    <string name="drawer_search_clear">Hapus pencarian</string>
     <string name="settings_search_bar">Search bar</string>
     <string name="stats_title">Waktu layar</string>
     <string name="stats_no_permission_body">Izinkan akses penggunaan untuk melihat pemakaian aplikasi. Data tetap di HP ini.</string>

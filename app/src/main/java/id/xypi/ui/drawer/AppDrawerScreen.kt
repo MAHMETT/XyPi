@@ -1,5 +1,6 @@
 package id.xypi.ui.drawer
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,10 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -41,7 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -320,6 +327,18 @@ private fun DrawerSearchBar(
     onQueryChange: (String) -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    var focused by remember { mutableStateOf(false) }
+    var wasImeVisible by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = focused) { focusManager.clearFocus() }
+    // Tutup keyboard lewat back tidak selalu sampai ke BackHandler, jadi blur saat IME menghilang.
+    LaunchedEffect(imeVisible, focused) {
+        if (wasImeVisible && !imeVisible && focused) focusManager.clearFocus()
+        wasImeVisible = imeVisible
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -337,7 +356,8 @@ private fun DrawerSearchBar(
             modifier = Modifier
                 .weight(1f)
                 .defaultMinSize(minHeight = Sizes.touch)
-                .focusRequester(focusRequester),
+                .focusRequester(focusRequester)
+                .onFocusChanged { focused = it.isFocused },
             decorationBox = { innerTextField ->
                 Column(verticalArrangement = Arrangement.Center) {
                     Box {
@@ -360,13 +380,19 @@ private fun DrawerSearchBar(
                 }
             },
         )
+        val hasQuery = query.isNotEmpty()
         IconButton(
-            onClick = { focusRequester.requestFocus() },
+            onClick = {
+                if (hasQuery) onQueryChange("")
+                focusRequester.requestFocus()
+            },
             modifier = Modifier.size(Sizes.touch),
         ) {
             Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = stringResource(R.string.drawer_search_hint),
+                imageVector = if (hasQuery) Icons.Filled.Close else Icons.Filled.Search,
+                contentDescription = stringResource(
+                    if (hasQuery) R.string.drawer_search_clear else R.string.drawer_search_hint,
+                ),
                 tint = MaterialTheme.colorScheme.onBackground,
             )
         }
@@ -524,4 +550,35 @@ private fun AppDrawerPreviewLargeFont() {
     XypiTheme(darkTheme = false) {
         AppDrawerPreviewContent()
     }
+}
+
+@Composable
+private fun DrawerSearchBarPreviewContent(darkTheme: Boolean) {
+    XypiTheme(darkTheme = darkTheme) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            DrawerSearchBar(query = "wa", onQueryChange = {})
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 320, heightDp = 80)
+@Composable
+private fun DrawerSearchBarPreviewLight() {
+    DrawerSearchBarPreviewContent(darkTheme = false)
+}
+
+@Preview(showBackground = true, widthDp = 320, heightDp = 80)
+@Composable
+private fun DrawerSearchBarPreviewDark() {
+    DrawerSearchBarPreviewContent(darkTheme = true)
+}
+
+@Preview(showBackground = true, widthDp = 320, heightDp = 80, fontScale = 2f)
+@Composable
+private fun DrawerSearchBarPreviewLargeFont() {
+    DrawerSearchBarPreviewContent(darkTheme = false)
 }
