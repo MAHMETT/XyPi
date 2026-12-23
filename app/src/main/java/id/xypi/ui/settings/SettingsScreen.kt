@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,8 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import id.xypi.R
@@ -28,16 +32,22 @@ import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.FontSizeOption
 import id.xypi.ui.components.BackHeader
+import id.xypi.ui.components.CheckRow
+import id.xypi.ui.components.GroupedCard
 import id.xypi.ui.components.HiddenNoLockDialog
-import id.xypi.ui.components.NoteText
-import id.xypi.ui.components.SectionTitle
+import id.xypi.ui.components.PageTitle
+import id.xypi.ui.components.SectionFooter
+import id.xypi.ui.components.SectionHeader
 import id.xypi.ui.components.StateMessage
-import id.xypi.ui.components.TextRow
+import id.xypi.ui.components.SwitchRow
+import id.xypi.ui.components.ValueRow
 import id.xypi.ui.components.XypiScaffold
 import id.xypi.ui.components.rememberHiddenGate
 import id.xypi.ui.drawer.AlphabetRailSide
+import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiFontScaleProvider
+import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
 
 private enum class SettingsPage { Menu, Permissions, Limits, Rail, FontSize, Hidden }
@@ -149,16 +159,15 @@ private fun SettingsContent(
         if (page == SettingsPage.Limits || page == SettingsPage.Hidden) {
             // Daftar panjang: satu LazyColumn (header ikut item pertama) agar hanya baris terlihat yang disusun.
             XypiScaffold(modifier = modifier, scrollable = false) {
-                val header: @Composable () -> Unit = {
-                    BackHeader(
-                        title = stringResource(pageTitleRes(page)),
-                        onBack = { onPageChange(SettingsPage.Menu) },
-                    )
-                    Spacer(Modifier.height(Space.sm))
-                }
+                val title = stringResource(pageTitleRes(page))
+                val backLabel = stringResource(R.string.settings_title)
+                val onSubpageBack: () -> Unit = { onPageChange(SettingsPage.Menu) }
                 if (page == SettingsPage.Limits) {
                     LimitsPage(
-                        header = header,
+                        title = title,
+                        backLabel = backLabel,
+                        onBack = onSubpageBack,
+                        helperText = stringResource(R.string.settings_limits_intro),
                         loadState = loadState,
                         apps = apps,
                         disturbingKeys = disturbingKeys,
@@ -169,7 +178,10 @@ private fun SettingsContent(
                     )
                 } else {
                     HiddenPage(
-                        header = header,
+                        title = title,
+                        backLabel = backLabel,
+                        onBack = onSubpageBack,
+                        helperText = stringResource(R.string.settings_hidden_intro),
                         loadState = loadState,
                         allApps = allApps,
                         hiddenKeys = hiddenKeys,
@@ -181,60 +193,71 @@ private fun SettingsContent(
                 }
             }
         } else {
-        XypiScaffold(modifier = modifier) {
-            BackHeader(
-                title = stringResource(pageTitleRes(page)),
-                onBack = {
-                    if (page == SettingsPage.Menu) {
-                        onBack()
-                    } else {
-                        onPageChange(SettingsPage.Menu)
-                    }
-                },
-            )
-            Spacer(Modifier.height(Space.sm))
-
-            when (page) {
-                SettingsPage.Menu -> MenuPage(
-                    usageGranted = usageGranted,
-                    overlayGranted = overlayGranted,
-                    notificationsGranted = notificationsGranted,
-                    limitsCount = disturbingKeys.size,
-                    hiddenCount = hiddenCount,
-                    railSide = railSide,
-                    fontSize = fontSize,
-                    showSearchBar = showSearchBar,
-                    onPageChange = onPageChange,
-                    onHiddenClick = triggerHiddenGate,
-                    onToggleSearchBar = onToggleSearchBar,
+            XypiScaffold(modifier = modifier) {
+                val backLabel = if (page == SettingsPage.Menu) {
+                    stringResource(R.string.onboarding_back)
+                } else {
+                    stringResource(R.string.settings_title)
+                }
+                val helperText = if (page == SettingsPage.FontSize) {
+                    stringResource(R.string.settings_font_size_body)
+                } else {
+                    null
+                }
+                SettingsHeader(
+                    title = stringResource(pageTitleRes(page)),
+                    backLabel = backLabel,
+                    onBack = {
+                        if (page == SettingsPage.Menu) {
+                            onBack()
+                        } else {
+                            onPageChange(SettingsPage.Menu)
+                        }
+                    },
+                    supportingText = helperText,
                 )
 
-                SettingsPage.Permissions -> PermissionsPage(
-                    serviceRunning = serviceRunning,
-                    usageGranted = usageGranted,
-                    overlayGranted = overlayGranted,
-                    notificationsGranted = notificationsGranted,
-                    onToggleServiceClick = onToggleServiceClick,
-                    onUsagePermissionClick = onUsagePermissionClick,
-                    onOverlayPermissionClick = onOverlayPermissionClick,
-                    onNotificationsPermissionClick = onNotificationsPermissionClick,
-                )
+                when (page) {
+                    SettingsPage.Menu -> MenuPage(
+                        usageGranted = usageGranted,
+                        overlayGranted = overlayGranted,
+                        notificationsGranted = notificationsGranted,
+                        limitsCount = disturbingKeys.size,
+                        hiddenCount = hiddenCount,
+                        railSide = railSide,
+                        fontSize = fontSize,
+                        showSearchBar = showSearchBar,
+                        onPageChange = onPageChange,
+                        onHiddenClick = triggerHiddenGate,
+                        onToggleSearchBar = onToggleSearchBar,
+                    )
 
-                SettingsPage.Limits -> Unit
+                    SettingsPage.Permissions -> PermissionsPage(
+                        serviceRunning = serviceRunning,
+                        usageGranted = usageGranted,
+                        overlayGranted = overlayGranted,
+                        notificationsGranted = notificationsGranted,
+                        onToggleServiceClick = onToggleServiceClick,
+                        onUsagePermissionClick = onUsagePermissionClick,
+                        onOverlayPermissionClick = onOverlayPermissionClick,
+                        onNotificationsPermissionClick = onNotificationsPermissionClick,
+                    )
 
-                SettingsPage.Rail -> RailPage(
-                    railSide = railSide,
-                    onRailSideChange = onRailSideChange,
-                )
+                    SettingsPage.Limits -> Unit
 
-                SettingsPage.FontSize -> FontSizePage(
-                    fontSize = fontSize,
-                    onFontSizeChange = onFontSizeChange,
-                )
+                    SettingsPage.Rail -> RailPage(
+                        railSide = railSide,
+                        onRailSideChange = onRailSideChange,
+                    )
 
-                SettingsPage.Hidden -> Unit
+                    SettingsPage.FontSize -> FontSizePage(
+                        fontSize = fontSize,
+                        onFontSizeChange = onFontSizeChange,
+                    )
+
+                    SettingsPage.Hidden -> Unit
+                }
             }
-        }
         }
     }
     if (showNoLockDialog) {
@@ -252,6 +275,25 @@ private fun pageTitleRes(page: SettingsPage): Int = when (page) {
 }
 
 @Composable
+private fun SettingsHeader(
+    title: String,
+    backLabel: String,
+    onBack: () -> Unit,
+    supportingText: String? = null,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        BackHeader(onBack = onBack, label = backLabel)
+        Spacer(Modifier.height(Space.xs))
+        PageTitle(text = title)
+        if (supportingText != null) {
+            Spacer(Modifier.height(Space.xs))
+            SectionFooter(text = supportingText)
+        }
+        Spacer(Modifier.height(Space.md))
+    }
+}
+
+@Composable
 private fun MenuPage(
     usageGranted: Boolean,
     overlayGranted: Boolean,
@@ -266,57 +308,58 @@ private fun MenuPage(
     onToggleSearchBar: () -> Unit,
 ) {
     val activePermissions = listOf(usageGranted, overlayGranted, notificationsGranted).count { it }
-    TextRow(
-        label = stringResource(R.string.settings_permissions_title),
-        labelStyle = MaterialTheme.typography.titleLarge,
-        caption = stringResource(R.string.settings_permissions_summary, activePermissions),
-        onClick = { onPageChange(SettingsPage.Permissions) },
-        labelMaxLines = 2,
-    )
-    TextRow(
-        label = stringResource(R.string.settings_limits_title),
-        labelStyle = MaterialTheme.typography.titleLarge,
-        caption = stringResource(R.string.settings_limits_count, limitsCount),
-        onClick = { onPageChange(SettingsPage.Limits) },
-        labelMaxLines = 2,
-    )
-    TextRow(
-        label = stringResource(R.string.settings_rail_title),
-        labelStyle = MaterialTheme.typography.titleLarge,
-        caption = stringResource(
-            if (railSide == AlphabetRailSide.Right) {
-                R.string.settings_rail_right
-            } else {
-                R.string.settings_rail_left
-            },
-        ),
-        onClick = { onPageChange(SettingsPage.Rail) },
-        labelMaxLines = 2,
-    )
-    TextRow(
-        label = stringResource(R.string.settings_menu_font_size),
-        labelStyle = MaterialTheme.typography.titleLarge,
-        caption = fontSizeLabel(fontSize),
-        onClick = { onPageChange(SettingsPage.FontSize) },
-        labelMaxLines = 2,
-    )
-    TextRow(
-        label = stringResource(R.string.settings_search_bar),
-        labelStyle = MaterialTheme.typography.titleLarge,
-        statusText = stringResource(
-            if (showSearchBar) R.string.status_active else R.string.status_inactive,
-        ),
-        statusActive = showSearchBar,
-        onClick = onToggleSearchBar,
-        labelMaxLines = 2,
-    )
-    TextRow(
-        label = stringResource(R.string.settings_hidden_title),
-        labelStyle = MaterialTheme.typography.titleLarge,
-        caption = stringResource(R.string.settings_limits_count, hiddenCount),
-        onClick = onHiddenClick,
-        labelMaxLines = 2,
-    )
+    SectionHeader(text = stringResource(R.string.settings_section_general))
+    Spacer(Modifier.height(Space.xs))
+    GroupedCard {
+        ValueRow(
+            label = stringResource(R.string.settings_permissions_title),
+            value = stringResource(R.string.settings_permissions_summary, activePermissions),
+            onClick = { onPageChange(SettingsPage.Permissions) },
+            showDivider = true,
+        )
+        ValueRow(
+            label = stringResource(R.string.settings_limits_title),
+            value = stringResource(R.string.settings_limits_count, limitsCount),
+            onClick = { onPageChange(SettingsPage.Limits) },
+            showDivider = true,
+        )
+        ValueRow(
+            label = stringResource(R.string.settings_hidden_title),
+            value = stringResource(R.string.settings_limits_count, hiddenCount),
+            onClick = onHiddenClick,
+        )
+    }
+    Spacer(Modifier.height(Space.lg))
+    SectionHeader(text = stringResource(R.string.settings_section_appearance))
+    Spacer(Modifier.height(Space.xs))
+    GroupedCard {
+        SwitchRow(
+            label = stringResource(R.string.settings_search_bar),
+            checked = showSearchBar,
+            onCheckedChange = { onToggleSearchBar() },
+            stateDescriptionText = stringResource(
+                if (showSearchBar) R.string.status_active else R.string.status_inactive,
+            ),
+            showDivider = true,
+        )
+        ValueRow(
+            label = stringResource(R.string.settings_rail_title),
+            value = stringResource(
+                if (railSide == AlphabetRailSide.Right) {
+                    R.string.settings_rail_right
+                } else {
+                    R.string.settings_rail_left
+                },
+            ),
+            onClick = { onPageChange(SettingsPage.Rail) },
+            showDivider = true,
+        )
+        ValueRow(
+            label = stringResource(R.string.settings_menu_font_size),
+            value = fontSizeLabel(fontSize),
+            onClick = { onPageChange(SettingsPage.FontSize) },
+        )
+    }
 }
 
 @Composable
@@ -330,60 +373,63 @@ private fun PermissionsPage(
     onOverlayPermissionClick: () -> Unit,
     onNotificationsPermissionClick: () -> Unit,
 ) {
-    if (serviceRunning) {
-        TextRow(
-            label = stringResource(R.string.limit_notification_title),
-            labelStyle = MaterialTheme.typography.bodyLarge,
-            statusText = stringResource(R.string.status_active),
-            statusActive = true,
-            onClick = onToggleServiceClick,
-            labelMaxLines = 2,
-        )
-    } else {
-        TextRow(
-            label = stringResource(R.string.settings_service_inactive),
-            labelStyle = MaterialTheme.typography.bodyLarge,
-            onClick = onToggleServiceClick,
-            labelMaxLines = Int.MAX_VALUE,
+    SectionHeader(text = stringResource(R.string.settings_section_service))
+    Spacer(Modifier.height(Space.xs))
+    GroupedCard {
+        SwitchRow(
+            label = stringResource(R.string.settings_service_title),
+            checked = serviceRunning,
+            onCheckedChange = { onToggleServiceClick() },
+            stateDescriptionText = stringResource(
+                if (serviceRunning) R.string.status_active else R.string.status_inactive,
+            ),
         )
     }
-    TextRow(
-        label = stringResource(R.string.settings_usage_permission),
-        labelStyle = MaterialTheme.typography.bodyLarge,
-        statusText = permissionStatus(usageGranted),
-        statusActive = usageGranted,
-        onClick = onUsagePermissionClick,
-        labelMaxLines = 2,
-    )
-    NoteText(
-        text = stringResource(R.string.t1_usage_rationale),
-        modifier = Modifier.padding(bottom = Space.xs),
-    )
-    TextRow(
-        label = stringResource(R.string.settings_overlay_permission),
-        labelStyle = MaterialTheme.typography.bodyLarge,
-        statusText = permissionStatus(overlayGranted),
-        statusActive = overlayGranted,
-        onClick = onOverlayPermissionClick,
-        labelMaxLines = 2,
-    )
-    NoteText(
-        text = stringResource(R.string.t1_overlay_rationale),
-        modifier = Modifier.padding(bottom = Space.xs),
-    )
-    TextRow(
-        label = stringResource(R.string.settings_notifications_permission),
-        labelStyle = MaterialTheme.typography.bodyLarge,
-        statusText = permissionStatus(notificationsGranted),
-        statusActive = notificationsGranted,
-        onClick = onNotificationsPermissionClick,
-        labelMaxLines = 2,
-    )
+    if (!serviceRunning) {
+        Spacer(Modifier.height(Space.xs))
+        SectionFooter(text = stringResource(R.string.settings_service_inactive))
+    }
+    Spacer(Modifier.height(Space.lg))
+    SectionHeader(text = stringResource(R.string.settings_section_permissions))
+    Spacer(Modifier.height(Space.xs))
+    GroupedCard {
+        ValueRow(
+            label = stringResource(R.string.settings_usage_permission),
+            value = permissionStatus(usageGranted),
+            onClick = onUsagePermissionClick,
+            showDivider = true,
+        )
+        ValueRow(
+            label = stringResource(R.string.settings_overlay_permission),
+            value = permissionStatus(overlayGranted),
+            onClick = onOverlayPermissionClick,
+            showDivider = true,
+        )
+        ValueRow(
+            label = stringResource(R.string.settings_notifications_permission),
+            value = permissionStatus(notificationsGranted),
+            onClick = onNotificationsPermissionClick,
+        )
+    }
+    Spacer(Modifier.height(Space.xs))
+    SectionFooter(text = stringResource(R.string.t1_usage_rationale))
+    Spacer(Modifier.height(Space.xs))
+    SectionFooter(text = stringResource(R.string.t1_overlay_rationale))
+}
+
+private fun listRowShape(index: Int, count: Int): Shape = when {
+    count <= 1 -> XypiShapes.card
+    index == 0 -> XypiShapes.cardTop
+    index == count - 1 -> XypiShapes.cardBottom
+    else -> XypiShapes.flat
 }
 
 @Composable
 private fun LimitsPage(
-    header: @Composable () -> Unit,
+    title: String,
+    backLabel: String,
+    onBack: () -> Unit,
+    helperText: String,
     loadState: AppLoadState,
     apps: List<AppEntry>,
     disturbingKeys: Set<String>,
@@ -394,13 +440,12 @@ private fun LimitsPage(
 ) {
     LazyColumn(modifier = modifier.fillMaxWidth()) {
         item(contentType = "header") {
-            Column {
-                header()
-                NoteText(
-                    text = stringResource(R.string.settings_limits_intro),
-                    modifier = Modifier.padding(bottom = Space.xs),
-                )
-            }
+            SettingsHeader(
+                title = title,
+                backLabel = backLabel,
+                onBack = onBack,
+                supportingText = helperText,
+            )
         }
         when (loadState) {
             AppLoadState.Loading -> item(contentType = "message") {
@@ -418,24 +463,31 @@ private fun LimitsPage(
             is AppLoadState.Loaded -> {
                 if (apps.isEmpty()) {
                     item(contentType = "message") {
-                        NoteText(text = stringResource(R.string.drawer_empty))
+                        StateMessage(text = stringResource(R.string.drawer_empty))
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = apps,
-                        key = { it.identityKey() },
-                        contentType = { "app" },
-                    ) { entry ->
+                        key = { _, entry -> entry.identityKey() },
+                        contentType = { _, _ -> "app" },
+                    ) { index, entry ->
                         val active = entry.identityKey() in disturbingKeys
-                        TextRow(
-                            label = AppListLogic.displayLabel(entry, customLabels),
-                            labelStyle = MaterialTheme.typography.headlineSmall,
-                            statusText = stringResource(
-                                if (active) R.string.status_active else R.string.status_inactive,
-                            ),
-                            statusActive = active,
-                            onClick = { onToggleLimitActive(entry) },
-                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = listRowShape(index, apps.size),
+                            color = MaterialTheme.colorScheme.surface,
+                        ) {
+                            SwitchRow(
+                                label = AppListLogic.displayLabel(entry, customLabels),
+                                checked = active,
+                                onCheckedChange = { onToggleLimitActive(entry) },
+                                stateDescriptionText = stringResource(
+                                    if (active) R.string.status_active else R.string.status_inactive,
+                                ),
+                                labelMaxLines = 1,
+                                showDivider = index != apps.lastIndex,
+                            )
+                        }
                     }
                 }
             }
@@ -449,22 +501,21 @@ private fun RailPage(
     onRailSideChange: (AlphabetRailSide) -> Unit,
 ) {
     val rightSelected = railSide == AlphabetRailSide.Right
-    TextRow(
-        label = stringResource(R.string.settings_rail_right),
-        labelStyle = MaterialTheme.typography.bodyLarge,
-        statusText = if (rightSelected) stringResource(R.string.status_active) else null,
-        statusActive = rightSelected,
-        onClick = { onRailSideChange(AlphabetRailSide.Right) },
-        labelMaxLines = 2,
-    )
-    TextRow(
-        label = stringResource(R.string.settings_rail_left),
-        labelStyle = MaterialTheme.typography.bodyLarge,
-        statusText = if (!rightSelected) stringResource(R.string.status_active) else null,
-        statusActive = !rightSelected,
-        onClick = { onRailSideChange(AlphabetRailSide.Left) },
-        labelMaxLines = 2,
-    )
+    GroupedCard(modifier = Modifier.selectableGroup()) {
+        CheckRow(
+            label = stringResource(R.string.settings_rail_right),
+            selected = rightSelected,
+            onClick = { onRailSideChange(AlphabetRailSide.Right) },
+            role = Role.RadioButton,
+            showDivider = true,
+        )
+        CheckRow(
+            label = stringResource(R.string.settings_rail_left),
+            selected = !rightSelected,
+            onClick = { onRailSideChange(AlphabetRailSide.Left) },
+            role = Role.RadioButton,
+        )
+    }
 }
 
 @Composable
@@ -473,28 +524,23 @@ private fun FontSizePage(
     onFontSizeChange: (FontSizeOption) -> Unit,
 ) {
     var selectedOption by remember(fontSize) { mutableStateOf(fontSize) }
-    NoteText(
-        text = stringResource(R.string.settings_font_size_body),
-        modifier = Modifier.padding(bottom = Space.xs),
-    )
-    FontSizeOption.entries.forEach { option ->
-        val selected = option == selectedOption
-        TextRow(
-            label = fontSizeLabel(option),
-            labelStyle = MaterialTheme.typography.bodyLarge,
-            statusText = if (selected) stringResource(R.string.status_active) else null,
-            statusActive = selected,
-            onClick = {
-                selectedOption = option
-                onFontSizeChange(option)
-            },
-            labelMaxLines = 2,
-        )
+    GroupedCard(modifier = Modifier.selectableGroup()) {
+        FontSizeOption.entries.forEachIndexed { index, option ->
+            CheckRow(
+                label = fontSizeLabel(option),
+                selected = option == selectedOption,
+                onClick = {
+                    selectedOption = option
+                    onFontSizeChange(option)
+                },
+                role = Role.RadioButton,
+                showDivider = index != FontSizeOption.entries.lastIndex,
+            )
+        }
     }
-    SectionTitle(
-        text = stringResource(R.string.settings_font_size_preview_title),
-        modifier = Modifier.padding(top = Space.lg, bottom = Space.xs),
-    )
+    Spacer(Modifier.height(Space.lg))
+    SectionHeader(text = stringResource(R.string.settings_font_size_preview_title))
+    Spacer(Modifier.height(Space.xs))
     val density = LocalDensity.current
     CompositionLocalProvider(
         LocalDensity provides Density(
@@ -502,31 +548,36 @@ private fun FontSizePage(
             fontScale = density.fontScale,
         ),
     ) {
-        Column(modifier = Modifier.padding(vertical = Space.xs)) {
-            Text(
-                text = stringResource(R.string.settings_font_size_preview_app_name),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = stringResource(R.string.settings_font_size_preview_body),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = Space.xs),
-            )
-            Text(
-                text = stringResource(R.string.settings_font_size_preview_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Space.xs),
-            )
+        GroupedCard {
+            Column(modifier = Modifier.padding(Sizes.pageMargin)) {
+                Text(
+                    text = stringResource(R.string.settings_font_size_preview_app_name),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    text = stringResource(R.string.settings_font_size_preview_body),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    text = stringResource(R.string.settings_font_size_preview_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun HiddenPage(
-    header: @Composable () -> Unit,
+    title: String,
+    backLabel: String,
+    onBack: () -> Unit,
+    helperText: String,
     loadState: AppLoadState,
     allApps: List<AppEntry>,
     hiddenKeys: Set<String>,
@@ -537,13 +588,12 @@ private fun HiddenPage(
 ) {
     LazyColumn(modifier = modifier.fillMaxWidth()) {
         item(contentType = "header") {
-            Column {
-                header()
-                NoteText(
-                    text = stringResource(R.string.settings_hidden_intro),
-                    modifier = Modifier.padding(bottom = Space.xs),
-                )
-            }
+            SettingsHeader(
+                title = title,
+                backLabel = backLabel,
+                onBack = onBack,
+                supportingText = helperText,
+            )
         }
         when (loadState) {
             AppLoadState.Loading -> item(contentType = "message") {
@@ -561,24 +611,35 @@ private fun HiddenPage(
             is AppLoadState.Loaded -> {
                 if (allApps.isEmpty()) {
                     item(contentType = "message") {
-                        NoteText(text = stringResource(R.string.drawer_empty))
+                        Column {
+                            StateMessage(text = stringResource(R.string.settings_hidden_empty))
+                            Spacer(Modifier.height(Space.xs))
+                            SectionFooter(text = stringResource(R.string.hidden_empty_hint))
+                        }
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = allApps,
-                        key = { it.identityKey() },
-                        contentType = { "app" },
-                    ) { entry ->
+                        key = { _, entry -> entry.identityKey() },
+                        contentType = { _, _ -> "app" },
+                    ) { index, entry ->
                         val hidden = entry.identityKey() in hiddenKeys
-                        TextRow(
-                            label = AppListLogic.displayLabel(entry, customLabels),
-                            labelStyle = MaterialTheme.typography.headlineSmall,
-                            statusText = stringResource(
-                                if (hidden) R.string.status_hidden else R.string.status_visible,
-                            ),
-                            statusActive = hidden,
-                            onClick = { onSetHidden(entry, !hidden) },
-                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = listRowShape(index, allApps.size),
+                            color = MaterialTheme.colorScheme.surface,
+                        ) {
+                            SwitchRow(
+                                label = AppListLogic.displayLabel(entry, customLabels),
+                                checked = hidden,
+                                onCheckedChange = { checked -> onSetHidden(entry, checked) },
+                                stateDescriptionText = stringResource(
+                                    if (hidden) R.string.status_hidden else R.string.status_visible,
+                                ),
+                                labelMaxLines = 1,
+                                showDivider = index != allApps.lastIndex,
+                            )
+                        }
                     }
                 }
             }
@@ -659,13 +720,12 @@ private fun SettingsPreviewContent(
 
 @Composable
 private fun SettingsPreview(
-    darkTheme: Boolean,
     page: SettingsPage,
     fontSize: FontSizeOption,
     loadState: AppLoadState = AppLoadState.Loaded(PreviewApps),
 ) {
     XypiFontScaleProvider(fontSize) {
-        XypiTheme(darkTheme = darkTheme) {
+        XypiTheme {
             SettingsPreviewContent(page = page, fontSize = fontSize, loadState = loadState)
         }
     }
@@ -673,63 +733,90 @@ private fun SettingsPreview(
 
 @Preview(showBackground = true)
 @Composable
-private fun SettingsPreviewLight() {
-    SettingsPreview(darkTheme = false, page = SettingsPage.Menu, fontSize = FontSizeOption.Normal)
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SettingsPreviewDark() {
-    SettingsPreview(darkTheme = true, page = SettingsPage.FontSize, fontSize = FontSizeOption.Large)
+private fun SettingsPreviewMenuDark() {
+    SettingsPreview(page = SettingsPage.Menu, fontSize = FontSizeOption.Normal)
 }
 
 @Preview(showBackground = true, fontScale = 2f)
 @Composable
-private fun SettingsPreviewLargeFont() {
-    SettingsPreview(darkTheme = false, page = SettingsPage.Menu, fontSize = FontSizeOption.Normal)
+private fun SettingsPreviewMenuLargeFont() {
+    SettingsPreview(page = SettingsPage.Menu, fontSize = FontSizeOption.Normal)
 }
 
 @Preview(showBackground = true)
 @Composable
-private fun SettingsPreviewLimitsLight() {
-    SettingsPreview(darkTheme = false, page = SettingsPage.Limits, fontSize = FontSizeOption.Normal)
+private fun SettingsPreviewPermissionsDark() {
+    SettingsPreview(page = SettingsPage.Permissions, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true, fontScale = 2f)
+@Composable
+private fun SettingsPreviewPermissionsLargeFont() {
+    SettingsPreview(page = SettingsPage.Permissions, fontSize = FontSizeOption.Normal)
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun SettingsPreviewLimitsDark() {
-    SettingsPreview(darkTheme = true, page = SettingsPage.Limits, fontSize = FontSizeOption.Normal)
+    SettingsPreview(page = SettingsPage.Limits, fontSize = FontSizeOption.Normal)
 }
 
 @Preview(showBackground = true, fontScale = 2f)
 @Composable
 private fun SettingsPreviewLimitsLargeFont() {
-    SettingsPreview(darkTheme = false, page = SettingsPage.Limits, fontSize = FontSizeOption.Normal)
+    SettingsPreview(page = SettingsPage.Limits, fontSize = FontSizeOption.Normal)
 }
 
 @Preview(showBackground = true)
 @Composable
-private fun SettingsPreviewHiddenLight() {
-    SettingsPreview(darkTheme = false, page = SettingsPage.Hidden, fontSize = FontSizeOption.Normal)
+private fun SettingsPreviewLimitsFailed() {
+    SettingsPreview(
+        page = SettingsPage.Limits,
+        fontSize = FontSizeOption.Normal,
+        loadState = AppLoadState.Failed,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsPreviewRailDark() {
+    SettingsPreview(page = SettingsPage.Rail, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true, fontScale = 2f)
+@Composable
+private fun SettingsPreviewRailLargeFont() {
+    SettingsPreview(page = SettingsPage.Rail, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsPreviewFontSizeDark() {
+    SettingsPreview(page = SettingsPage.FontSize, fontSize = FontSizeOption.Large)
+}
+
+@Preview(showBackground = true, fontScale = 2f)
+@Composable
+private fun SettingsPreviewFontSizeLargeFont() {
+    SettingsPreview(page = SettingsPage.FontSize, fontSize = FontSizeOption.Large)
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun SettingsPreviewHiddenDark() {
-    SettingsPreview(darkTheme = true, page = SettingsPage.Hidden, fontSize = FontSizeOption.Normal)
+    SettingsPreview(page = SettingsPage.Hidden, fontSize = FontSizeOption.Normal)
 }
 
 @Preview(showBackground = true, fontScale = 2f)
 @Composable
 private fun SettingsPreviewHiddenLargeFont() {
-    SettingsPreview(darkTheme = false, page = SettingsPage.Hidden, fontSize = FontSizeOption.Normal)
+    SettingsPreview(page = SettingsPage.Hidden, fontSize = FontSizeOption.Normal)
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun SettingsPreviewHiddenFailed() {
     SettingsPreview(
-        darkTheme = false,
         page = SettingsPage.Hidden,
         fontSize = FontSizeOption.Normal,
         loadState = AppLoadState.Failed,

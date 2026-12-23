@@ -14,12 +14,15 @@ object Space {
 object Sizes {
     val touch = 48.dp
     val icon = 24.dp
-    val pageMargin = 32.dp
+    val pageMargin = 20.dp
     val primaryButton = 56.dp
     val pillButton = 48.dp
     val pillDividerWidth = 1.dp
     val pillDividerHeight = 24.dp
     val drawerListBottom = 96.dp
     val railWidth = 48.dp
-    val railGutter = 80.dp
+    val railGutter = 68.dp
+    val focusWidth = 2.dp
+    val stroke = 1.dp
+    val dialogMaxWidth = 320.dp
 }

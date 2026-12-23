@@ -64,7 +64,7 @@ Mahasiswa sering membuka HP tanpa tujuan, lalu tertahan di video pendek atau med
 - [ ] Launcher tetap berfungsi jika izin ditolak.
 
 ### F6. Tampilan
-- [ ] Monokrom terang, gelap, dan ikut sistem. Lihat `DESIGN.md`.
+- [ ] Monokrom gelap saja (keputusan pemilik, 23 Des 2026). Lihat `DESIGN.md`.
 
 ## 6. P1 / P2
 - P1: jadwal fokus, cadangan lokal. (Statistik harian, pencarian, dan ukuran teks sudah diimplementasikan lebih awal lewat revisi Desember 2026.)

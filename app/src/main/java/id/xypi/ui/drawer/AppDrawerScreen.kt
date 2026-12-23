@@ -1,5 +1,9 @@
 package id.xypi.ui.drawer
 
+import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -10,17 +14,18 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,21 +34,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -57,7 +59,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -72,13 +75,21 @@ import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.FontSizeOption
+import id.xypi.ui.components.ActionRow
 import id.xypi.ui.components.HiddenNoLockDialog
+import id.xypi.ui.components.SearchField
+import id.xypi.ui.components.SectionHeader
 import id.xypi.ui.components.StateMessage
-import id.xypi.ui.components.TextRow
 import id.xypi.ui.components.XypiScaffold
 import id.xypi.ui.components.rememberHiddenGate
+import id.xypi.ui.theme.Card
+import id.xypi.ui.theme.CardPressed
+import id.xypi.ui.theme.Focus
+import id.xypi.ui.theme.Ink
+import id.xypi.ui.theme.Separator
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
+import id.xypi.ui.theme.SwitchOff
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
@@ -88,6 +99,34 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal const val FAVORITES_SECTION_KEY = "★"
+
+// LocalMotionDurationScale belum ada di Compose 1.13.1; observer membuat perubahan skala animasi sistem langsung terbaca.
+@Composable
+internal fun rememberAnimationsEnabled(): Boolean {
+    val context = LocalContext.current
+    var enabled by remember { mutableStateOf(animatorScale(context) != 0f) }
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                enabled = animatorScale(context) != 0f
+            }
+        }
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+            false,
+            observer,
+        )
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return enabled
+}
+
+private fun animatorScale(context: Context): Float = Settings.Global.getFloat(
+    context.contentResolver,
+    Settings.Global.ANIMATOR_DURATION_SCALE,
+    1f,
+)
 
 private data class DrawerSection(
     val key: String,
@@ -157,6 +196,7 @@ fun AppDrawerScreen(
     val listStartPadding = if (railSide == AlphabetRailSide.Left) Sizes.railGutter else Sizes.pageMargin
     val listEndPadding = if (railSide == AlphabetRailSide.Right) Sizes.railGutter else Sizes.pageMargin
     val longPressMenuLabel = stringResource(R.string.common_long_press_app_menu)
+    val animationsEnabled = rememberAnimationsEnabled()
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -216,37 +256,45 @@ fun AppDrawerScreen(
 
                 is AppLoadState.Loaded -> when {
                     apps.isEmpty() -> {
-                        Text(
+                        StateMessage(
                             text = stringResource(R.string.drawer_empty),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(Sizes.pageMargin),
                         )
                     }
 
                     searching -> {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = listStartPadding,
-                                end = listEndPadding,
-                                bottom = Sizes.drawerListBottom,
-                            ),
-                        ) {
-                            items(
-                                searchResults,
-                                key = { it.identityKey() },
-                                contentType = { "app" },
-                            ) { entry ->
-                                TextRow(
-                                    label = AppListLogic.displayLabel(entry, customLabels),
-                                    labelStyle = MaterialTheme.typography.headlineSmall,
-                                    labelMaxLines = 1,
-                                    onClick = { onAppClick(entry) },
-                                    onLongClickLabel = longPressMenuLabel,
-                                    onLongClick = { onAppLongPress(entry) },
-                                )
+                        if (searchResults.isEmpty()) {
+                            StateMessage(
+                                text = stringResource(R.string.drawer_search_no_results),
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(Sizes.pageMargin),
+                            )
+                        } else {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(
+                                    start = Sizes.pageMargin,
+                                    end = Sizes.pageMargin,
+                                    bottom = Sizes.drawerListBottom,
+                                ),
+                            ) {
+                                itemsIndexed(
+                                    items = searchResults,
+                                    key = { _, entry -> entry.identityKey() },
+                                    contentType = { _, _ -> "app" },
+                                ) { index, entry ->
+                                    DrawerAppRow(
+                                        entry = entry,
+                                        customLabels = customLabels,
+                                        longPressMenuLabel = longPressMenuLabel,
+                                        shape = drawerRowShape(index, searchResults.size),
+                                        showDivider = index != searchResults.lastIndex,
+                                        onClick = { onAppClick(entry) },
+                                        onLongClick = { onAppLongPress(entry) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -267,28 +315,31 @@ fun AppDrawerScreen(
                                     key = "section-${section.key}",
                                     contentType = "header",
                                 ) {
-                                    Text(
+                                    SectionHeader(
                                         text = if (section.key == FAVORITES_SECTION_KEY) {
                                             stringResource(R.string.drawer_favorites_title)
                                         } else {
                                             section.key
                                         },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(top = Space.sm),
+                                        modifier = Modifier.padding(
+                                            start = Sizes.pageMargin,
+                                            top = Space.lg,
+                                            bottom = Space.xs,
+                                        ),
                                     )
                                 }
-                                items(
+                                itemsIndexed(
                                     items = section.entries,
-                                    key = { entry -> section.key + "_" + entry.identityKey() },
-                                    contentType = { "app" },
-                                ) { entry ->
-                                    TextRow(
-                                        label = AppListLogic.displayLabel(entry, customLabels),
-                                        labelStyle = MaterialTheme.typography.headlineSmall,
-                                        labelMaxLines = 1,
+                                    key = { _, entry -> section.key + "_" + entry.identityKey() },
+                                    contentType = { _, _ -> "app" },
+                                ) { index, entry ->
+                                    DrawerAppRow(
+                                        entry = entry,
+                                        customLabels = customLabels,
+                                        longPressMenuLabel = longPressMenuLabel,
+                                        shape = drawerRowShape(index, section.entries.size),
+                                        showDivider = index != section.entries.lastIndex,
                                         onClick = { onAppClick(entry) },
-                                        onLongClickLabel = longPressMenuLabel,
                                         onLongClick = { onAppLongPress(entry) },
                                     )
                                 }
@@ -313,7 +364,11 @@ fun AppDrawerScreen(
                                         railScrollJob?.cancel()
                                         val job = scope.launch(start = CoroutineStart.LAZY) {
                                             try {
-                                                listState.animateScrollToItem(target.startIndex)
+                                                if (animationsEnabled) {
+                                                    listState.animateScrollToItem(target.startIndex)
+                                                } else {
+                                                    listState.scrollToItem(target.startIndex)
+                                                }
                                             } finally {
                                                 if (railScrollJob === coroutineContext[Job]) {
                                                     programmaticScroll = false
@@ -335,7 +390,7 @@ fun AppDrawerScreen(
                                             Alignment.CenterStart
                                         },
                                     )
-                                    .width(48.dp),
+                                    .width(Sizes.railWidth),
                             )
                         }
                     }
@@ -353,6 +408,7 @@ fun AppDrawerScreen(
                     pillExpanded = false
                     onOpenSettings()
                 },
+                animationsEnabled = animationsEnabled,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = Space.sm, bottom = Space.sm),
@@ -375,6 +431,39 @@ fun AppDrawerScreen(
 }
 
 @Composable
+private fun DrawerAppRow(
+    entry: AppEntry,
+    customLabels: Map<String, String>,
+    longPressMenuLabel: String,
+    shape: Shape,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        ActionRow(
+            label = AppListLogic.displayLabel(entry, customLabels),
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onLongClickLabel = longPressMenuLabel,
+            labelMaxLines = 1,
+            showDivider = showDivider,
+        )
+    }
+}
+
+private fun drawerRowShape(index: Int, count: Int): Shape = when {
+    count <= 1 -> XypiShapes.card
+    index == 0 -> XypiShapes.cardTop
+    index == count - 1 -> XypiShapes.cardBottom
+    else -> XypiShapes.flat
+}
+
+@Composable
 private fun DrawerSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
@@ -392,64 +481,25 @@ private fun DrawerSearchBar(
         if (wasImeVisible && !imeVisible && focused) focusManager.clearFocus()
         wasImeVisible = imeVisible
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = Space.lg, top = Space.sm, end = Space.sm, bottom = Space.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onBackground,
-            ),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
-            modifier = Modifier
-                .weight(1f)
-                .defaultMinSize(minHeight = Sizes.touch)
-                .focusRequester(focusRequester)
-                .onFocusChanged { focused = it.isFocused },
-            decorationBox = { innerTextField ->
-                Column(verticalArrangement = Arrangement.Center) {
-                    Box {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.drawer_search_hint),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        innerTextField()
-                    }
-                    Spacer(Modifier.height(Space.xs))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant),
-                    )
-                }
-            },
-        )
-        val hasQuery = query.isNotEmpty()
-        IconButton(
-            onClick = {
-                if (hasQuery) onQueryChange("")
-                focusRequester.requestFocus()
-            },
-            modifier = Modifier.size(Sizes.touch),
-        ) {
-            Icon(
-                imageVector = if (hasQuery) Icons.Filled.Close else Icons.Filled.Search,
-                contentDescription = stringResource(
-                    if (hasQuery) R.string.drawer_search_clear else R.string.drawer_search_hint,
-                ),
-                tint = MaterialTheme.colorScheme.onBackground,
-            )
-        }
-    }
+    SearchField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = stringResource(R.string.drawer_search_hint),
+        clearContentDescription = stringResource(R.string.drawer_search_clear),
+        modifier = Modifier.padding(
+            start = Sizes.pageMargin,
+            top = Space.xs,
+            end = Sizes.pageMargin,
+            bottom = Space.xs,
+        ),
+        fieldModifier = Modifier
+            .focusRequester(focusRequester)
+            .onFocusChanged { focused = it.isFocused },
+        onClear = {
+            onQueryChange("")
+            focusRequester.requestFocus()
+        },
+    )
 }
 
 @Composable
@@ -460,16 +510,8 @@ private fun DrawerPill(
     onOpenStats: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    animationsEnabled: Boolean = true,
 ) {
-    val context = LocalContext.current
-    val animationsEnabled = remember(context) {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        ) != 0f
-    }
-    // shortcut: skala animasi dibaca sekali per pill; perubahan pengaturan sistem terlihat setelah drawer dibuka ulang.
     val transitionState = remember { MutableTransitionState(expanded) }
     transitionState.targetState = expanded
     val settled = transitionState.currentState == expanded
@@ -488,10 +530,10 @@ private fun DrawerPill(
         modifier = modifier
             .height(Sizes.pillButton)
             .clip(XypiShapes.pill)
-            .background(MaterialTheme.colorScheme.background)
+            .background(Card)
             .border(
                 Sizes.pillDividerWidth,
-                MaterialTheme.colorScheme.outline,
+                SwitchOff,
                 XypiShapes.pill,
             ),
         verticalAlignment = Alignment.CenterVertically,
@@ -511,7 +553,7 @@ private fun DrawerPill(
                     Icons.AutoMirrored.Filled.KeyboardArrowLeft
                 },
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = Ink,
                 modifier = Modifier.size(Sizes.icon),
             )
         }
@@ -531,7 +573,7 @@ private fun DrawerPill(
                     Icon(
                         imageVector = Icons.Filled.Lock,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = Ink,
                         modifier = Modifier.size(Sizes.icon),
                     )
                 }
@@ -551,7 +593,7 @@ private fun DrawerPill(
                                 modifier = Modifier
                                     .width(4.dp)
                                     .height(barHeight.dp)
-                                    .background(MaterialTheme.colorScheme.onBackground),
+                                    .background(Ink),
                             )
                         }
                     }
@@ -565,7 +607,7 @@ private fun DrawerPill(
                     Icon(
                         imageVector = Icons.Filled.Settings,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = Ink,
                         modifier = Modifier.size(Sizes.icon),
                     )
                 }
@@ -580,7 +622,7 @@ private fun PillDivider() {
         modifier = Modifier
             .width(Sizes.pillDividerWidth)
             .height(Sizes.pillDividerHeight)
-            .background(MaterialTheme.colorScheme.outline),
+            .background(Separator),
     )
 }
 
@@ -591,11 +633,31 @@ private fun PillButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val focused by interactionSource.collectIsFocusedAsState()
     Box(
         modifier = modifier
             .size(Sizes.pillButton)
             .clip(XypiShapes.pill)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .background(
+                color = if (enabled && pressed) CardPressed else Color.Transparent,
+                shape = XypiShapes.pill,
+            )
+            .then(
+                if (enabled && focused) {
+                    Modifier.border(Sizes.focusWidth, Focus, XypiShapes.pill)
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         content()
@@ -648,7 +710,7 @@ private fun AppDrawerPreviewContent() {
 @Preview(showBackground = true)
 @Composable
 private fun AppDrawerPreviewFailed() {
-    XypiTheme(darkTheme = false) {
+    XypiTheme {
         AppDrawerScreen(
             apps = emptyList(),
             favorites = emptyList(),
@@ -667,16 +729,8 @@ private fun AppDrawerPreviewFailed() {
 
 @Preview(showBackground = true)
 @Composable
-private fun AppDrawerPreviewLight() {
-    XypiTheme(darkTheme = false) {
-        AppDrawerPreviewContent()
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
 private fun AppDrawerPreviewDark() {
-    XypiTheme(darkTheme = true) {
+    XypiTheme {
         AppDrawerPreviewContent()
     }
 }
@@ -684,7 +738,7 @@ private fun AppDrawerPreviewDark() {
 @Preview(showBackground = true, fontScale = 2f)
 @Composable
 private fun AppDrawerPreviewLargeFont() {
-    XypiTheme(darkTheme = false) {
+    XypiTheme {
         AppDrawerPreviewContent()
     }
 }
@@ -692,10 +746,9 @@ private fun AppDrawerPreviewLargeFont() {
 @Composable
 private fun DrawerPillPreviewContent(
     expanded: Boolean,
-    darkTheme: Boolean,
     fontSize: FontSizeOption = FontSizeOption.Normal,
 ) {
-    XypiTheme(darkTheme = darkTheme) {
+    XypiTheme {
         XypiFontScaleProvider(fontSize) {
             Box(
                 modifier = Modifier
@@ -718,65 +771,55 @@ private fun DrawerPillPreviewContent(
 
 @Preview(showBackground = true, widthDp = 260, heightDp = 80)
 @Composable
-private fun DrawerPillPreviewCollapsedLight() {
-    DrawerPillPreviewContent(expanded = false, darkTheme = false)
+private fun DrawerPillPreviewCollapsed() {
+    DrawerPillPreviewContent(expanded = false)
 }
 
 @Preview(showBackground = true, widthDp = 260, heightDp = 80)
 @Composable
-private fun DrawerPillPreviewExpandedLight() {
-    DrawerPillPreviewContent(expanded = true, darkTheme = false)
-}
-
-@Preview(showBackground = true, widthDp = 260, heightDp = 80)
-@Composable
-private fun DrawerPillPreviewExpandedDark() {
-    DrawerPillPreviewContent(expanded = true, darkTheme = true)
+private fun DrawerPillPreviewExpanded() {
+    DrawerPillPreviewContent(expanded = true)
 }
 
 @Preview(showBackground = true, widthDp = 260, heightDp = 80, fontScale = 2f)
 @Composable
 private fun DrawerPillPreviewExpandedLargeFont() {
-    DrawerPillPreviewContent(expanded = true, darkTheme = false)
+    DrawerPillPreviewContent(expanded = true)
 }
 
 @Preview(showBackground = true, widthDp = 260, heightDp = 80)
 @Composable
 private fun DrawerPillPreviewExpandedExtraLarge() {
-    DrawerPillPreviewContent(
-        expanded = true,
-        darkTheme = false,
-        fontSize = FontSizeOption.ExtraLarge,
-    )
+    DrawerPillPreviewContent(expanded = true, fontSize = FontSizeOption.ExtraLarge)
 }
 
 @Composable
-private fun DrawerSearchBarPreviewContent(darkTheme: Boolean) {
-    XypiTheme(darkTheme = darkTheme) {
+private fun DrawerSearchBarPreviewContent(query: String) {
+    XypiTheme {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            DrawerSearchBar(query = "wa", onQueryChange = {})
+            DrawerSearchBar(query = query, onQueryChange = {})
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 320, heightDp = 80)
+@Preview(showBackground = true, widthDp = 320, heightDp = 100)
 @Composable
-private fun DrawerSearchBarPreviewLight() {
-    DrawerSearchBarPreviewContent(darkTheme = false)
+private fun DrawerSearchBarPreviewEmpty() {
+    DrawerSearchBarPreviewContent(query = "")
 }
 
-@Preview(showBackground = true, widthDp = 320, heightDp = 80)
+@Preview(showBackground = true, widthDp = 320, heightDp = 100)
 @Composable
-private fun DrawerSearchBarPreviewDark() {
-    DrawerSearchBarPreviewContent(darkTheme = true)
+private fun DrawerSearchBarPreviewFilled() {
+    DrawerSearchBarPreviewContent(query = "wa")
 }
 
-@Preview(showBackground = true, widthDp = 320, heightDp = 80, fontScale = 2f)
+@Preview(showBackground = true, widthDp = 320, heightDp = 120, fontScale = 2f)
 @Composable
 private fun DrawerSearchBarPreviewLargeFont() {
-    DrawerSearchBarPreviewContent(darkTheme = false)
+    DrawerSearchBarPreviewContent(query = "wa")
 }

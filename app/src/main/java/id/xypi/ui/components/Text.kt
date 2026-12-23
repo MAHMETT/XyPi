@@ -11,18 +11,34 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.em
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
 
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+fun PageTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleLarge,
+        style = MaterialTheme.typography.headlineLarge,
         color = MaterialTheme.colorScheme.onBackground,
         modifier = modifier,
     )
+}
+
+@Composable
+fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.04.em),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun SectionFooter(text: String, modifier: Modifier = Modifier) {
+    NoteText(text = text, modifier = modifier)
 }
 
 @Composable
@@ -36,35 +52,33 @@ fun NoteText(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TextPreviewContent(darkTheme: Boolean) {
-    XypiTheme(darkTheme = darkTheme) {
+private fun TextPreviewContent() {
+    XypiTheme {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.background)
                 .padding(Sizes.pageMargin),
         ) {
-            SectionTitle("Pengaturan")
+            PageTitle("Pengaturan")
+            Spacer(Modifier.height(Space.sm))
+            SectionHeader("Tampilan")
             Spacer(Modifier.height(Space.xs))
             NoteText("Contoh teks keterangan di bawah judul.")
+            Spacer(Modifier.height(Space.xs))
+            SectionFooter("Footer bagian.")
         }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
-private fun TextPreviewLight() {
-    TextPreviewContent(darkTheme = false)
-}
-
-@Preview(showBackground = true)
-@Composable
 private fun TextPreviewDark() {
-    TextPreviewContent(darkTheme = true)
+    TextPreviewContent()
 }
 
 @Preview(showBackground = true, fontScale = 2f)
 @Composable
 private fun TextPreviewLargeFont() {
-    TextPreviewContent(darkTheme = false)
+    TextPreviewContent()
 }

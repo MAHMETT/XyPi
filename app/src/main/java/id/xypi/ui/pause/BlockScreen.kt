@@ -1,13 +1,15 @@
 package id.xypi.ui.pause
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import id.xypi.R
-import id.xypi.ui.components.TextAction
+import id.xypi.ui.components.SheetActionRow
 import id.xypi.ui.components.XypiDialog
 import id.xypi.ui.theme.XypiTheme
 
@@ -27,14 +29,17 @@ fun BlockScreen(
                 text = stringResource(R.string.session_expired_body),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
         },
         actions = {
-            TextAction(
+            SheetActionRow(
                 label = stringResource(R.string.session_exit),
                 onClick = onExit,
+                showDivider = true,
             )
-            TextAction(
+            SheetActionRow(
                 label = stringResource(R.string.session_extend),
                 onClick = onExtend,
                 emphasized = false,
@@ -44,9 +49,10 @@ fun BlockScreen(
 }
 
 // Catatan: Dialog tidak ter-render di preview statis; preview ini hanya menjaga kontrak kompilasi.
+@Preview(showBackground = true, widthDp = 390, heightDp = 640)
 @Composable
-private fun BlockScreenPreviewContent(darkTheme: Boolean) {
-    XypiTheme(darkTheme = darkTheme) {
+private fun BlockScreenPreviewDark() {
+    XypiTheme {
         BlockScreen(
             appLabel = "Instagram",
             onExtend = {},
@@ -55,20 +61,14 @@ private fun BlockScreenPreviewContent(darkTheme: Boolean) {
     }
 }
 
-@Preview(showBackground = true)
-@Composable
-private fun BlockScreenPreview() {
-    BlockScreenPreviewContent(darkTheme = false)
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun BlockScreenPreviewDark() {
-    BlockScreenPreviewContent(darkTheme = true)
-}
-
-@Preview(showBackground = true, fontScale = 2f)
+@Preview(showBackground = true, widthDp = 390, heightDp = 640, fontScale = 2f)
 @Composable
 private fun BlockScreenPreviewLargeFont() {
-    BlockScreenPreviewContent(darkTheme = false)
+    XypiTheme {
+        BlockScreen(
+            appLabel = "Instagram",
+            onExtend = {},
+            onExit = {},
+        )
+    }
 }

@@ -2,8 +2,6 @@ package id.xypi.ui.stats
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -36,7 +34,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,14 +49,21 @@ import id.xypi.data.UsageRange
 import id.xypi.data.UsageStatsLogic
 import id.xypi.data.UsageStatsSummary
 import id.xypi.ui.components.BackHeader
+import id.xypi.ui.components.CardDivider
+import id.xypi.ui.components.GroupedCard
 import id.xypi.ui.components.NoteText
-import id.xypi.ui.components.SectionTitle
+import id.xypi.ui.components.PageTitle
+import id.xypi.ui.components.SectionFooter
+import id.xypi.ui.components.SectionHeader
 import id.xypi.ui.components.StateMessage
+import id.xypi.ui.components.ValueRow
 import id.xypi.ui.components.XypiScaffold
+import id.xypi.ui.theme.Link
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
 import java.time.LocalDate
+import kotlin.math.PI
 
 private data class StatsSegment(
     val label: String,
@@ -87,10 +95,12 @@ fun StatsScreen(
 ) {
     XypiScaffold(modifier = modifier) {
         BackHeader(
-            title = stringResource(R.string.stats_title),
             onBack = onBack,
+            label = stringResource(R.string.onboarding_back),
         )
-        Spacer(Modifier.height(Space.sm))
+        Spacer(Modifier.height(Space.xs))
+        PageTitle(text = stringResource(R.string.stats_title))
+        Spacer(Modifier.height(Space.md))
 
         when {
             !hasUsagePermission -> StateMessage(
@@ -132,60 +142,67 @@ private fun StatsContent(
     fun segmentColor(rank: Int): Color =
         if (rank == 0) onBackground else onSurfaceVariant.copy(alpha = segmentAlpha(rank))
 
-    RangeSelector(
+    StatsSummaryCard(
         range = range,
+        totalSeconds = summary.totalSeconds,
         onRangeSelected = onRangeSelected,
-    )
-    Spacer(Modifier.height(Space.md))
-
-    NoteText(text = stringResource(R.string.stats_total_label))
-    Spacer(Modifier.height(4.dp))
-    Text(
-        text = UsageStatsLogic.formatDuration(summary.totalSeconds),
-        style = MaterialTheme.typography.titleLarge,
-        color = onBackground,
     )
     Spacer(Modifier.height(Space.lg))
 
-    SectionTitle(text = stringResource(R.string.stats_trend_title))
-    Spacer(Modifier.height(Space.sm))
+    SectionHeader(text = stringResource(R.string.stats_trend_title))
+    Spacer(Modifier.height(Space.xs))
     val maxDay = summary.dailyTotalsLast7.maxOfOrNull { it.totalSeconds } ?: 0L
     val lastDayIndex = summary.dailyTotalsLast7.lastIndex
-    Row(modifier = Modifier.fillMaxWidth()) {
-        summary.dailyTotalsLast7.forEachIndexed { index, day ->
-            val fraction = if (maxDay > 0L) day.totalSeconds.toFloat() / maxDay else 0f
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
+    val trendDescription = summary.dailyTotalsLast7.joinToString(separator = ", ") { day ->
+        "${day.date.dayOfMonth}: ${UsageStatsLogic.formatDuration(day.totalSeconds)}"
+    }
+    GroupedCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Sizes.pageMargin),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clearAndSetSemantics { contentDescription = trendDescription },
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(16.dp)
-                            .height(120.dp * fraction)
-                            .background(
-                                if (index == lastDayIndex) onBackground else onSurfaceVariant,
-                            ),
-                    )
+                summary.dailyTotalsLast7.forEachIndexed { index, day ->
+                    val fraction = if (maxDay > 0L) day.totalSeconds.toFloat() / maxDay else 0f
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(120.dp),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(16.dp)
+                                    .height(120.dp * fraction)
+                                    .background(
+                                        if (index == lastDayIndex) onBackground else onSurfaceVariant,
+                                    ),
+                            )
+                        }
+                        Spacer(Modifier.height(Space.xs))
+                        Text(
+                            text = day.date.dayOfMonth.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = onSurfaceVariant,
+                        )
+                    }
                 }
-                Spacer(Modifier.height(Space.xs))
-                Text(
-                    text = day.date.dayOfMonth.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = onSurfaceVariant,
-                )
             }
         }
     }
     Spacer(Modifier.height(Space.lg))
 
-    SectionTitle(text = stringResource(R.string.stats_top_apps_title))
-    Spacer(Modifier.height(Space.sm))
+    SectionHeader(text = stringResource(R.string.stats_top_apps_title))
+    Spacer(Modifier.height(Space.xs))
     val othersLabel = stringResource(R.string.stats_others)
     val segments = buildList {
         summary.topApps.forEachIndexed { index, app ->
@@ -202,48 +219,54 @@ private fun StatsContent(
         }
     }
     if (segments.isNotEmpty()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Space.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            UsageDonut(
-                segments = segments,
-                modifier = Modifier.size(140.dp),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                segments.forEach { segment ->
-                    AppUsageRow(segment = segment)
-                }
+        GroupedCard {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = Sizes.pageMargin, bottom = Space.xs),
+                contentAlignment = Alignment.Center,
+            ) {
+                UsageDonut(
+                    segments = segments,
+                    modifier = Modifier.size(140.dp),
+                )
+            }
+            segments.forEachIndexed { index, segment ->
+                AppUsageRow(
+                    segment = segment,
+                    showDivider = index != segments.lastIndex,
+                )
             }
         }
     }
     Spacer(Modifier.height(Space.lg))
 
-    SectionTitle(text = stringResource(R.string.stats_disturbing_title))
-    Spacer(Modifier.height(Space.sm))
+    SectionHeader(text = stringResource(R.string.stats_disturbing_title))
+    Spacer(Modifier.height(Space.xs))
     val otherSeconds = (summary.totalSeconds - summary.disturbingSeconds).coerceAtLeast(0L)
-    DisturbingGauge(
-        percent = disturbingPercent,
-        modifier = Modifier,
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = Space.sm),
-        horizontalArrangement = Arrangement.spacedBy(Space.md),
-    ) {
-        StatsLegend(
+    GroupedCard {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = Sizes.pageMargin),
+            contentAlignment = Alignment.Center,
+        ) {
+            DisturbingGauge(percent = disturbingPercent)
+        }
+        Spacer(Modifier.height(Space.xs))
+        StatsLegendRow(
             color = onBackground,
+            valueColor = onBackground,
             label = stringResource(R.string.stats_disturbing_label),
             seconds = summary.disturbingSeconds,
-            modifier = Modifier.weight(1f),
+            showDivider = true,
         )
-        StatsLegend(
+        StatsLegendRow(
             color = onSurfaceVariant,
+            valueColor = onSurfaceVariant,
             label = stringResource(R.string.stats_other_label),
             seconds = otherSeconds,
-            modifier = Modifier.weight(1f),
+            showDivider = false,
         )
     }
 }
@@ -259,43 +282,42 @@ private fun rangeLabelRes(range: UsageRange): Int = when (range) {
 }
 
 @Composable
-private fun RangeSelector(
+private fun StatsSummaryCard(
     range: UsageRange,
+    totalSeconds: Long,
     onRangeSelected: (UsageRange) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val onBackground = MaterialTheme.colorScheme.onBackground
-    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
     Box {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = Sizes.touch)
-                .clickable(role = Role.Button) { expanded = true }
-                .padding(vertical = Space.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.xs),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                NoteText(text = stringResource(R.string.stats_range_label))
+        GroupedCard {
+            ValueRow(
+                label = stringResource(R.string.stats_range_label),
+                value = stringResource(rangeLabelRes(range)),
+                onClick = { expanded = true },
+                showDivider = true,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(Sizes.pageMargin),
+            ) {
+                SectionFooter(text = stringResource(R.string.stats_total_label))
+                Spacer(Modifier.height(Space.xs))
                 Text(
-                    text = stringResource(rangeLabelRes(range)),
-                    style = MaterialTheme.typography.titleLarge,
+                    text = UsageStatsLogic.formatDuration(totalSeconds),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = onBackground,
                 )
             }
-            Icon(
-                imageVector = Icons.Filled.ArrowDropDown,
-                contentDescription = null,
-                tint = onBackground,
-            )
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
             UsageRange.entries.forEach { option ->
-                val selected = option == range
+                val optionSelected = option == range
                 DropdownMenuItem(
                     text = {
                         Text(
@@ -304,14 +326,13 @@ private fun RangeSelector(
                             color = onBackground,
                         )
                     },
-                    trailingIcon = if (selected) {
+                    trailingIcon = if (optionSelected) {
                         {
-                            Text(
-                                text = stringResource(R.string.status_active),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = onBackground,
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = Link,
+                                modifier = Modifier.size(Sizes.icon),
                             )
                         }
                     } else {
@@ -321,7 +342,9 @@ private fun RangeSelector(
                         expanded = false
                         onRangeSelected(option)
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = Sizes.touch),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = Sizes.touch)
+                        .semantics { selected = optionSelected },
                 )
             }
         }
@@ -334,19 +357,26 @@ private fun UsageDonut(
     modifier: Modifier = Modifier,
 ) {
     val total = segments.sumOf { it.seconds }
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.clearAndSetSemantics { }) {
         if (total <= 0L) return@Canvas
         val strokeWidth = 16.dp.toPx()
         val inset = strokeWidth / 2f
         val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+        val radius = arcSize.width / 2f
+        val gapDegrees = if (radius > 0f) {
+            (2.dp.toPx() / (2f * PI.toFloat() * radius)) * 360f
+        } else {
+            0f
+        }
         var startAngle = -90f
         segments.forEach { segment ->
             val sweep = 360f * (segment.seconds.toFloat() / total)
-            if (sweep > 0f) {
+            val drawSweep = (sweep - gapDegrees).coerceAtLeast(0f)
+            if (drawSweep > 0f) {
                 drawArc(
                     color = segment.color,
-                    startAngle = startAngle,
-                    sweepAngle = sweep,
+                    startAngle = startAngle + gapDegrees / 2f,
+                    sweepAngle = drawSweep,
                     useCenter = false,
                     topLeft = Offset(inset, inset),
                     size = arcSize,
@@ -359,29 +389,38 @@ private fun UsageDonut(
 }
 
 @Composable
-private fun AppUsageRow(segment: StatsSegment) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.xs),
-    ) {
-        Box(
+private fun AppUsageRow(
+    segment: StatsSegment,
+    showDivider: Boolean,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(segment.color),
-        )
-        Text(
-            text = segment.label,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        NoteText(text = UsageStatsLogic.formatDuration(segment.seconds))
+                .fillMaxWidth()
+                .padding(horizontal = Sizes.pageMargin, vertical = Space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(segment.color),
+            )
+            Spacer(Modifier.width(Space.xs))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = segment.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                NoteText(text = UsageStatsLogic.formatDuration(segment.seconds))
+            }
+        }
+        if (showDivider) {
+            CardDivider()
+        }
     }
 }
 
@@ -398,7 +437,7 @@ private fun DisturbingGauge(
             .width(180.dp)
             .height(100.dp),
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
             val strokeWidth = 14.dp.toPx()
             val inset = strokeWidth / 2f
             val arcSize = Size(size.width - strokeWidth, size.width - strokeWidth)
@@ -440,16 +479,19 @@ private fun DisturbingGauge(
 }
 
 @Composable
-private fun StatsLegend(
+private fun StatsLegendRow(
     color: Color,
+    valueColor: Color,
     label: String,
     seconds: Long,
-    modifier: Modifier = Modifier,
+    showDivider: Boolean,
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Sizes.pageMargin, vertical = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
             Box(
                 modifier = Modifier
@@ -457,14 +499,23 @@ private fun StatsLegend(
                     .clip(CircleShape)
                     .background(color),
             )
-            NoteText(text = label)
+            Spacer(Modifier.width(Space.xs))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(Space.xs))
+            Text(
+                text = UsageStatsLogic.formatDuration(seconds),
+                style = MaterialTheme.typography.bodyLarge,
+                color = valueColor,
+            )
         }
-        Text(
-            text = UsageStatsLogic.formatDuration(seconds),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        if (showDivider) {
+            CardDivider()
+        }
     }
 }
 
@@ -492,11 +543,10 @@ private val PreviewSummary = UsageStatsSummary(
 
 @Composable
 private fun StatsPreviewContent(
-    darkTheme: Boolean,
     hasUsagePermission: Boolean = true,
     loadFailed: Boolean = false,
 ) {
-    XypiTheme(darkTheme = darkTheme) {
+    XypiTheme {
         StatsScreen(
             hasUsagePermission = hasUsagePermission,
             loading = false,
@@ -519,32 +569,26 @@ private fun StatsPreviewContent(
     }
 }
 
-@Preview(showBackground = true, heightDp = 1400)
-@Composable
-private fun StatsPreviewLight() {
-    StatsPreviewContent(darkTheme = false)
-}
-
-@Preview(showBackground = true, heightDp = 1400)
+@Preview(showBackground = true, heightDp = 1800)
 @Composable
 private fun StatsPreviewDark() {
-    StatsPreviewContent(darkTheme = true)
+    StatsPreviewContent()
 }
 
-@Preview(showBackground = true, heightDp = 1400, fontScale = 2f)
+@Preview(showBackground = true, heightDp = 2600, fontScale = 2f)
 @Composable
 private fun StatsPreviewLargeFont() {
-    StatsPreviewContent(darkTheme = false)
+    StatsPreviewContent()
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun StatsPreviewNoPermission() {
-    StatsPreviewContent(darkTheme = false, hasUsagePermission = false)
+    StatsPreviewContent(hasUsagePermission = false)
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun StatsPreviewLoadFailed() {
-    StatsPreviewContent(darkTheme = false, loadFailed = true)
+    StatsPreviewContent(loadFailed = true)
 }

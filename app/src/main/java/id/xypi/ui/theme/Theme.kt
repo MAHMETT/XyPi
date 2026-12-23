@@ -1,67 +1,51 @@
 package id.xypi.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import id.xypi.data.FontSizeOption
 
-// Semua peran Material3 dipetakan ke 4 token monokrom agar tidak ada warna bawaan yang bocor.
-private fun monochromeScheme(
-    bg: Color,
-    ink: Color,
-    muted: Color,
-    line: Color,
-    dark: Boolean,
-): ColorScheme {
-    val base = if (dark) darkColorScheme() else lightColorScheme()
-    return base.copy(
-        primary = ink,
-        onPrimary = bg,
-        primaryContainer = line,
-        onPrimaryContainer = ink,
-        inversePrimary = bg,
-        secondary = ink,
-        onSecondary = bg,
-        secondaryContainer = line,
-        onSecondaryContainer = ink,
-        tertiary = ink,
-        onTertiary = bg,
-        tertiaryContainer = line,
-        onTertiaryContainer = ink,
-        background = bg,
-        onBackground = ink,
-        surface = bg,
-        onSurface = ink,
-        surfaceVariant = bg,
-        onSurfaceVariant = muted,
-        surfaceTint = bg,
-        inverseSurface = ink,
-        inverseOnSurface = bg,
-        error = ink,
-        onError = bg,
-        errorContainer = line,
-        onErrorContainer = ink,
-        outline = line,
-        outlineVariant = line,
-        surfaceBright = bg,
-        surfaceContainer = bg,
-        surfaceContainerHigh = bg,
-        surfaceContainerHighest = bg,
-        surfaceContainerLow = bg,
-        surfaceContainerLowest = bg,
-        surfaceDim = bg,
-    )
-}
-
-private val LightColors = monochromeScheme(BgLight, InkLight, MutedLight, LineLight, dark = false)
-private val DarkColors = monochromeScheme(BgDark, InkDark, MutedDark, LineDark, dark = true)
+// Peran Material3 dipetakan ke token gelap iOS; gelap saja sesuai keputusan pemilik 23 Des 2026.
+private val DarkColors = darkColorScheme(
+    primary = Primary,
+    onPrimary = Ink,
+    primaryContainer = Card,
+    onPrimaryContainer = Ink,
+    inversePrimary = Primary,
+    secondary = Secondary,
+    onSecondary = Bg,
+    secondaryContainer = Card,
+    onSecondaryContainer = Ink,
+    tertiary = Link,
+    onTertiary = Bg,
+    tertiaryContainer = Card,
+    onTertiaryContainer = Ink,
+    background = Bg,
+    onBackground = Ink,
+    surface = Card,
+    onSurface = Ink,
+    surfaceVariant = Card,
+    onSurfaceVariant = Secondary,
+    surfaceTint = Card,
+    inverseSurface = Ink,
+    inverseOnSurface = Bg,
+    error = Error,
+    onError = Bg,
+    errorContainer = Card,
+    onErrorContainer = Error,
+    outline = SwitchOff,
+    outlineVariant = Separator,
+    surfaceBright = Card,
+    surfaceContainer = Card,
+    surfaceContainerHigh = Card,
+    surfaceContainerHighest = Card,
+    surfaceContainerLow = Card,
+    surfaceContainerLowest = Bg,
+    surfaceDim = Bg,
+)
 
 @Composable
 fun XypiFontScaleProvider(
@@ -81,11 +65,10 @@ fun XypiFontScaleProvider(
 
 @Composable
 fun XypiTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = DarkColors,
         typography = XypiTypography,
         content = content,
     )

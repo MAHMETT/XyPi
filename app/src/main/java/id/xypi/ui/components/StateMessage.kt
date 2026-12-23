@@ -36,8 +36,8 @@ fun StateMessage(
 }
 
 @Composable
-private fun StateMessagePreviewContent(darkTheme: Boolean) {
-    XypiTheme(darkTheme = darkTheme) {
+private fun StateMessagePreviewContent() {
+    XypiTheme {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -55,18 +55,12 @@ private fun StateMessagePreviewContent(darkTheme: Boolean) {
 
 @Preview(showBackground = true)
 @Composable
-private fun StateMessagePreviewLight() {
-    StateMessagePreviewContent(darkTheme = false)
-}
-
-@Preview(showBackground = true)
-@Composable
 private fun StateMessagePreviewDark() {
-    StateMessagePreviewContent(darkTheme = true)
+    StateMessagePreviewContent()
 }
 
 @Preview(showBackground = true, fontScale = 2f)
 @Composable
 private fun StateMessagePreviewLargeFont() {
-    StateMessagePreviewContent(darkTheme = false)
+    StateMessagePreviewContent()
 }

@@ -2,26 +2,37 @@ package id.xypi.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -31,14 +42,23 @@ import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.UserAppSettingsLogic
+import id.xypi.ui.components.BackHeader
+import id.xypi.ui.components.CheckRow
+import id.xypi.ui.components.GroupedCard
 import id.xypi.ui.components.NoteText
+import id.xypi.ui.components.PageTitle
 import id.xypi.ui.components.PrimaryAction
+import id.xypi.ui.components.SectionFooter
+import id.xypi.ui.components.SectionHeader
 import id.xypi.ui.components.StateMessage
 import id.xypi.ui.components.TextAction
-import id.xypi.ui.components.TextRow
-import id.xypi.ui.components.XypiMark
+import id.xypi.ui.components.ValueRow
 import id.xypi.ui.components.XypiScaffold
-import id.xypi.ui.components.XypiWordmark
+import id.xypi.ui.theme.Error
+import id.xypi.ui.theme.Ink
+import id.xypi.ui.theme.Link
+import id.xypi.ui.theme.Separator
+import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
@@ -144,6 +164,13 @@ internal fun OnboardingContent(
         bottomMargin = Space.sm,
         scrollable = false,
     ) {
+        if (step > 0) {
+            BackHeader(
+                onBack = onBack,
+                label = stringResource(R.string.onboarding_back),
+            )
+            Spacer(Modifier.height(Space.xs))
+        }
         OnboardingProgress(step = step)
         Spacer(Modifier.height(Space.md))
         when (step) {
@@ -198,16 +225,15 @@ internal fun OnboardingContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(MaterialTheme.colorScheme.outline),
+                .background(Separator),
         )
         Spacer(Modifier.height(Space.sm))
-        if (step > 0) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                TextAction(label = stringResource(R.string.onboarding_back), onClick = onBack)
-                Spacer(Modifier.weight(1f))
-                if (step == 1 || step == 2) {
-                    TextAction(label = stringResource(R.string.onboarding_skip), onClick = onNext)
-                }
+        if (step == 1 || step == 2) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextAction(label = stringResource(R.string.onboarding_skip), onClick = onNext)
             }
             Spacer(Modifier.height(Space.sm))
         }
@@ -247,53 +273,30 @@ private fun OnboardingProgress(step: Int) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(2.dp)
-                .background(MaterialTheme.colorScheme.outline),
+                .background(Separator),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction = (step + 1) / TOTAL_STEPS.toFloat())
                     .height(2.dp)
-                    .background(MaterialTheme.colorScheme.inverseSurface),
+                    .background(Link),
             )
         }
     }
 }
 
 @Composable
-private fun StepHeader(
+private fun StepIntro(
     title: String,
     body: String,
-    counterText: String? = null,
-    alertText: String? = null,
 ) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.headlineLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
+    PageTitle(text = title)
     Spacer(Modifier.height(Space.sm))
     Text(
         text = body,
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onBackground,
     )
-    if (alertText != null) {
-        Spacer(Modifier.height(Space.xs))
-        Text(
-            text = alertText,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-    } else if (counterText != null) {
-        Spacer(Modifier.height(Space.xs))
-        Text(
-            text = counterText,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-    }
 }
 
 @Composable
@@ -306,33 +309,45 @@ private fun DefaultStep(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
     ) {
-        XypiMark(tileSize = 96.dp)
-        Spacer(Modifier.height(Space.sm))
-        XypiWordmark()
-        Spacer(Modifier.height(Space.lg))
-        StepHeader(
+        StepIntro(
             title = stringResource(R.string.onboarding_default_title),
             body = stringResource(R.string.onboarding_default_body),
         )
         Spacer(Modifier.height(Space.md))
         if (isDefaultLauncher) {
-            Box(
-                modifier = Modifier.background(
-                    color = MaterialTheme.colorScheme.inverseSurface,
-                    shape = XypiShapes.pill,
-                ),
-            ) {
-                Text(
-                    text = stringResource(R.string.onboarding_default_done),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                    modifier = Modifier.padding(horizontal = Space.sm, vertical = Space.xs),
-                )
+            GroupedCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = Sizes.touch)
+                        .padding(horizontal = Sizes.pageMargin, vertical = Space.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = Link,
+                        modifier = Modifier.size(Sizes.icon),
+                    )
+                    Spacer(Modifier.width(Space.xs))
+                    Text(
+                        text = stringResource(R.string.onboarding_default_done),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Ink,
+                    )
+                }
             }
         } else {
             NoteText(text = stringResource(R.string.onboarding_default_required_hint))
         }
     }
+}
+
+private fun onboardingRowShape(index: Int, count: Int): Shape = when {
+    count <= 1 -> XypiShapes.card
+    index == 0 -> XypiShapes.cardTop
+    index == count - 1 -> XypiShapes.cardBottom
+    else -> XypiShapes.flat
 }
 
 @Composable
@@ -350,12 +365,7 @@ private fun AppToggleStep(
     alertText: String? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        StepHeader(
-            title = title,
-            body = body,
-            counterText = counterText,
-            alertText = alertText,
-        )
+        StepIntro(title = title, body = body)
         Spacer(Modifier.height(Space.sm))
         LazyColumn(
             modifier = Modifier
@@ -380,37 +390,50 @@ private fun AppToggleStep(
                         item {
                             StateMessage(text = stringResource(R.string.drawer_empty))
                         }
-                    }
-                    val selectedApps = apps.filter { it.identityKey() in selectedKeys }
-                    if (selectedApps.isNotEmpty()) {
-                        item(key = "selected-header") {
-                            AppListSectionLabel(stringResource(R.string.onboarding_selected_title))
-                        }
-                        items(selectedApps, key = { "selected-" + it.identityKey() }) { entry ->
-                            TextRow(
-                                label = AppListLogic.displayLabel(entry, customLabels),
-                                labelStyle = MaterialTheme.typography.headlineSmall,
-                                onClick = { onToggle(entry) },
-                                statusText = stringResource(R.string.onboarding_status_selected),
-                                selected = true,
+                    } else {
+                        item(key = "all-header") {
+                            SectionHeader(
+                                text = stringResource(R.string.onboarding_all_apps_title),
+                                modifier = Modifier.padding(bottom = Space.xs),
                             )
                         }
-                        item(key = "all-header") {
-                            AppListSectionLabel(stringResource(R.string.onboarding_all_apps_title))
+                        itemsIndexed(
+                            items = apps,
+                            key = { _, entry -> "all-" + entry.identityKey() },
+                            contentType = { _, _ -> "app" },
+                        ) { index, entry ->
+                            val active = entry.identityKey() in selectedKeys
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = onboardingRowShape(index, apps.size),
+                                color = MaterialTheme.colorScheme.surface,
+                            ) {
+                                CheckRow(
+                                    label = AppListLogic.displayLabel(entry, customLabels),
+                                    selected = active,
+                                    onClick = { onToggle(entry) },
+                                    role = Role.Checkbox,
+                                    labelMaxLines = 1,
+                                    showDivider = index != apps.lastIndex,
+                                )
+                            }
                         }
                     }
-                    items(apps, key = { "all-" + it.identityKey() }) { entry ->
-                        val active = entry.identityKey() in selectedKeys
-                        TextRow(
-                            label = AppListLogic.displayLabel(entry, customLabels),
-                            labelStyle = MaterialTheme.typography.headlineSmall,
-                            onClick = { onToggle(entry) },
-                            statusText = if (active) {
-                                stringResource(R.string.onboarding_status_selected)
-                            } else {
-                                null
-                            },
-                            selected = active,
+                }
+            }
+            item(key = "footer") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Space.xs),
+                ) {
+                    SectionFooter(text = counterText)
+                    if (alertText != null) {
+                        Spacer(Modifier.height(Space.xs))
+                        Text(
+                            text = alertText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Error,
                         )
                     }
                 }
@@ -420,15 +443,8 @@ private fun AppToggleStep(
 }
 
 @Composable
-private fun AppListSectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(vertical = Space.xs),
-    )
-}
+private fun onboardingPermissionStatus(granted: Boolean): String =
+    stringResource(if (granted) R.string.status_active else R.string.status_inactive)
 
 @Composable
 private fun LimitsStep(
@@ -446,44 +462,30 @@ private fun LimitsStep(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
     ) {
-        StepHeader(
+        StepIntro(
             title = stringResource(R.string.onboarding_limits_title),
             body = stringResource(R.string.onboarding_limits_body),
         )
         Spacer(Modifier.height(Space.md))
-        TextRow(
-            label = stringResource(R.string.settings_usage_permission),
-            labelStyle = MaterialTheme.typography.bodyLarge,
-            caption = stringResource(R.string.onboarding_permission_usage_caption),
-            statusText = stringResource(
-                if (usageGranted) R.string.status_active else R.string.status_inactive,
-            ),
-            statusActive = usageGranted,
-            onClick = onUsageClick,
-            labelMaxLines = 2,
-        )
-        TextRow(
-            label = stringResource(R.string.settings_overlay_permission),
-            labelStyle = MaterialTheme.typography.bodyLarge,
-            caption = stringResource(R.string.onboarding_permission_overlay_caption),
-            statusText = stringResource(
-                if (overlayGranted) R.string.status_active else R.string.status_inactive,
-            ),
-            statusActive = overlayGranted,
-            onClick = onOverlayClick,
-            labelMaxLines = 2,
-        )
-        TextRow(
-            label = stringResource(R.string.settings_notifications_permission),
-            labelStyle = MaterialTheme.typography.bodyLarge,
-            caption = stringResource(R.string.onboarding_permission_notifications_caption),
-            statusText = stringResource(
-                if (notificationsGranted) R.string.status_active else R.string.status_inactive,
-            ),
-            statusActive = notificationsGranted,
-            onClick = onNotificationsClick,
-            labelMaxLines = 2,
-        )
+        GroupedCard {
+            ValueRow(
+                label = stringResource(R.string.settings_usage_permission),
+                value = onboardingPermissionStatus(usageGranted),
+                onClick = onUsageClick,
+                showDivider = true,
+            )
+            ValueRow(
+                label = stringResource(R.string.settings_overlay_permission),
+                value = onboardingPermissionStatus(overlayGranted),
+                onClick = onOverlayClick,
+                showDivider = true,
+            )
+            ValueRow(
+                label = stringResource(R.string.settings_notifications_permission),
+                value = onboardingPermissionStatus(notificationsGranted),
+                onClick = onNotificationsClick,
+            )
+        }
         Spacer(Modifier.height(Space.md))
         Text(
             text = if (missingCount > 0) {
@@ -493,7 +495,7 @@ private fun LimitsStep(
             },
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = if (missingCount > 0) Error else MaterialTheme.colorScheme.onBackground,
         )
     }
 }
@@ -553,24 +555,24 @@ private fun OnboardingPreviewContent(
 
 @Preview(showBackground = true)
 @Composable
-private fun OnboardingPreviewLightDefault() {
-    XypiTheme(darkTheme = false) {
-        OnboardingPreviewContent(step = 0)
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
 private fun OnboardingPreviewDarkDefault() {
-    XypiTheme(darkTheme = true) {
+    XypiTheme {
+        OnboardingPreviewContent(step = 0)
+    }
+}
+
+@Preview(showBackground = true, fontScale = 2f)
+@Composable
+private fun OnboardingPreviewLargeFontDefault() {
+    XypiTheme {
         OnboardingPreviewContent(step = 0)
     }
 }
 
 @Preview(showBackground = true)
 @Composable
-private fun OnboardingPreviewLightDefaultDone() {
-    XypiTheme(darkTheme = false) {
+private fun OnboardingPreviewDarkDefaultDone() {
+    XypiTheme {
         OnboardingPreviewContent(step = 0, isDefaultLauncher = true)
     }
 }
@@ -578,7 +580,7 @@ private fun OnboardingPreviewLightDefaultDone() {
 @Preview(showBackground = true)
 @Composable
 private fun OnboardingPreviewDarkFavorites() {
-    XypiTheme(darkTheme = true) {
+    XypiTheme {
         OnboardingPreviewContent(
             step = 1,
             favoriteKeys = listOf(PreviewApps[0].identityKey(), PreviewApps[1].identityKey()),
@@ -589,7 +591,7 @@ private fun OnboardingPreviewDarkFavorites() {
 @Preview(showBackground = true, fontScale = 2f)
 @Composable
 private fun OnboardingPreviewLargeFontFavorites() {
-    XypiTheme(darkTheme = false) {
+    XypiTheme {
         OnboardingPreviewContent(
             step = 1,
             favoriteKeys = listOf(PreviewApps[0].identityKey(), PreviewApps[1].identityKey()),
@@ -599,8 +601,8 @@ private fun OnboardingPreviewLargeFontFavorites() {
 
 @Preview(showBackground = true)
 @Composable
-private fun OnboardingPreviewLightDisturbing() {
-    XypiTheme(darkTheme = false) {
+private fun OnboardingPreviewDarkDisturbing() {
+    XypiTheme {
         OnboardingPreviewContent(
             step = 2,
             disturbingKeys = setOf(PreviewApps[1].identityKey()),
@@ -611,7 +613,7 @@ private fun OnboardingPreviewLightDisturbing() {
 @Preview(showBackground = true, fontScale = 2f)
 @Composable
 private fun OnboardingPreviewLargeFontLimits() {
-    XypiTheme(darkTheme = false) {
+    XypiTheme {
         OnboardingPreviewContent(step = 3)
     }
 }

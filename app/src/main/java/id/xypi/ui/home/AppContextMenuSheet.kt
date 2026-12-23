@@ -1,14 +1,9 @@
 package id.xypi.ui.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -16,16 +11,18 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import id.xypi.R
+import id.xypi.ui.components.SheetActionRow
+import id.xypi.ui.theme.Card
+import id.xypi.ui.theme.Sizes
+import id.xypi.ui.theme.Space
+import id.xypi.ui.theme.SwitchOff
+import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,38 +47,51 @@ fun AppContextMenuSheet(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         ),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Card,
+        shape = XypiShapes.cardTop,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = SwitchOff) },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 32.dp, vertical = 16.dp),
+                .padding(bottom = Space.md),
         ) {
             Text(
                 text = displayLabel,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = Sizes.pageMargin,
+                        top = Space.xs,
+                        end = Sizes.pageMargin,
+                        bottom = Space.sm,
+                    ),
             )
-            MenuRow(
-                text = stringResource(
+            SheetActionRow(
+                label = stringResource(
                     if (isFavorite) R.string.menu_favorite_remove else R.string.menu_favorite_add,
                 ),
                 onClick = onToggleFavorite,
                 enabled = favoriteActionEnabled,
+                showDivider = true,
             )
-            MenuRow(
-                text = stringResource(R.string.menu_rename),
+            SheetActionRow(
+                label = stringResource(R.string.menu_rename),
                 onClick = onRenameClick,
+                showDivider = true,
             )
-            MenuRow(
-                text = stringResource(R.string.menu_hide),
+            SheetActionRow(
+                label = stringResource(R.string.menu_hide),
                 onClick = onHideClick,
+                showDivider = true,
             )
-            MenuRow(
-                text = stringResource(
+            SheetActionRow(
+                label = stringResource(
                     if (isDisturbing) {
                         R.string.menu_unmark_disturbing
                     } else {
@@ -89,50 +99,13 @@ fun AppContextMenuSheet(
                     },
                 ),
                 onClick = onToggleDisturbing,
+                showDivider = true,
             )
-            MenuRow(
-                text = stringResource(R.string.menu_app_info),
+            SheetActionRow(
+                label = stringResource(R.string.menu_app_info),
                 onClick = onAppInfoClick,
             )
         }
-    }
-}
-
-@Composable
-private fun MenuRow(
-    text: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-            .background(
-                if (enabled && pressed) MaterialTheme.colorScheme.outline else Color.Transparent,
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            )
-            .padding(vertical = 8.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleLarge,
-            color = if (enabled) {
-                MaterialTheme.colorScheme.onBackground
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
@@ -142,40 +115,36 @@ private fun SheetPreviewContent(
     favoriteActionEnabled: Boolean,
     isDisturbing: Boolean,
 ) {
-    AppContextMenuSheet(
-        displayLabel = "Instagram",
-        isFavorite = isFavorite,
-        favoriteActionEnabled = favoriteActionEnabled,
-        isDisturbing = isDisturbing,
-        onToggleFavorite = {},
-        onRenameClick = {},
-        onHideClick = {},
-        onToggleDisturbing = {},
-        onAppInfoClick = {},
-        onDismiss = {},
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun AppContextMenuSheetPreviewLight() {
-    XypiTheme(darkTheme = false) {
-        SheetPreviewContent(isFavorite = true, favoriteActionEnabled = true, isDisturbing = false)
+    XypiTheme {
+        AppContextMenuSheet(
+            displayLabel = "Instagram",
+            isFavorite = isFavorite,
+            favoriteActionEnabled = favoriteActionEnabled,
+            isDisturbing = isDisturbing,
+            onToggleFavorite = {},
+            onRenameClick = {},
+            onHideClick = {},
+            onToggleDisturbing = {},
+            onAppInfoClick = {},
+            onDismiss = {},
+        )
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun AppContextMenuSheetPreviewDark() {
-    XypiTheme(darkTheme = true) {
-        SheetPreviewContent(isFavorite = false, favoriteActionEnabled = true, isDisturbing = true)
-    }
+    SheetPreviewContent(isFavorite = false, favoriteActionEnabled = true, isDisturbing = true)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AppContextMenuSheetPreviewFavorite() {
+    SheetPreviewContent(isFavorite = true, favoriteActionEnabled = true, isDisturbing = false)
 }
 
 @Preview(showBackground = true, fontScale = 2f)
 @Composable
 private fun AppContextMenuSheetPreviewLargeFont() {
-    XypiTheme(darkTheme = false) {
-        SheetPreviewContent(isFavorite = false, favoriteActionEnabled = false, isDisturbing = false)
-    }
+    SheetPreviewContent(isFavorite = false, favoriteActionEnabled = false, isDisturbing = false)
 }

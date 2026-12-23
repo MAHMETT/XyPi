@@ -107,16 +107,8 @@ fun HiddenNoLockDialog(
 // Dialog tidak ter-render di preview statis; preview menjaga kontrak kompilasi.
 @Preview(showBackground = true, widthDp = 390, heightDp = 640)
 @Composable
-private fun HiddenNoLockDialogPreviewLight() {
-    XypiTheme(darkTheme = false) {
-        HiddenNoLockDialog(onDismiss = {})
-    }
-}
-
-@Preview(showBackground = true, widthDp = 390, heightDp = 640)
-@Composable
 private fun HiddenNoLockDialogPreviewDark() {
-    XypiTheme(darkTheme = true) {
+    XypiTheme {
         HiddenNoLockDialog(onDismiss = {})
     }
 }
@@ -124,7 +116,7 @@ private fun HiddenNoLockDialogPreviewDark() {
 @Preview(showBackground = true, widthDp = 390, heightDp = 640, fontScale = 2f)
 @Composable
 private fun HiddenNoLockDialogPreviewLargeFont() {
-    XypiTheme(darkTheme = false) {
+    XypiTheme {
         HiddenNoLockDialog(onDismiss = {})
     }
 }

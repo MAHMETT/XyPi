@@ -1,6 +1,5 @@
 package id.xypi.ui.drawer
 
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
@@ -12,7 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -29,12 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -49,6 +48,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.xypi.R
+import id.xypi.ui.theme.Sizes
+import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
 import kotlin.math.exp
@@ -59,7 +60,6 @@ enum class AlphabetRailSide { Left, Right }
 
 private val RailRowHeight = 20.dp
 private val RailTouchPadding = 24.dp
-private val RailInactiveAlpha = 0.45f
 private val RailCircleSize = 28.dp
 private val RailActiveScale = 1.3f
 private val RailMaxBulge = 44.dp
@@ -86,16 +86,7 @@ fun AlphabetRail(
 ) {
     if (letters.isEmpty()) return
 
-    val context = LocalContext.current
-    val animationsEnabled = remember(context) {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        ) != 0f
-    }
-    // shortcut: skala animasi dibaca sekali per rail; perubahan pengaturan sistem terlihat setelah drawer dibuka ulang.
-
+    val animationsEnabled = rememberAnimationsEnabled()
     // Posisi seret dibaca hanya di fase draw (Canvas) dan pointerInput:
     // gerakan jari tidak lagi me-recompose komposisi rel.
     val dragPos = remember { mutableFloatStateOf(-1f) }
@@ -109,47 +100,19 @@ fun AlphabetRail(
     val latestHaptic by rememberUpdatedState(haptic)
     val description = stringResource(R.string.rail_slider_description)
     val density = LocalDensity.current
-    val rowHeightPx = with(density) { RailRowHeight.toPx() }
-    val topPaddingPx = with(density) { RailTouchPadding.toPx() }
-    val contentHeightPx = rowHeightPx * letters.size
     val maxBulgePx = with(density) { RailMaxBulge.toPx() }
     val pushPx = with(density) { RailPush.toPx() }
     val circleBaseRadiusPx = with(density) { RailCircleSize.toPx() } / 2f
     val strokeWidthPx = with(density) { 1.5.dp.toPx() }
-    val sigmaPx = rowHeightPx * RailWaveSigmaRows
     val inwardSign = if (side == AlphabetRailSide.Right) -1f else 1f
-
-    val firstCenterYPx = rowHeightPx / 2f
-    val lastCenterYPx = (letters.size - 1) * rowHeightPx + rowHeightPx / 2f
-    val railAnimationSpec: AnimationSpec<Float> = if (animationsEnabled) {
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-    } else {
-        snap()
-    }
-    // Posisi Y lingkaran digerakkan imperatif (pointerInput / efek huruf aktif),
-    // dibaca hanya di draw — tidak ada state yang dibaca komposisi per event seret.
-    val circleYAnim = remember { Animatable(firstCenterYPx) }
     val railScope = rememberCoroutineScope()
-    LaunchedEffect(activeIndex) {
-        if (dragPos.floatValue < 0f && activeIndex in letters.indices) {
-            circleYAnim.animateTo(
-                activeIndex * rowHeightPx + rowHeightPx / 2f,
-                railAnimationSpec,
-            )
-        }
-    }
-    val animatedScale by animateFloatAsState(
-        targetValue = if (railActive) RailActiveScale else 1f,
-        animationSpec = railAnimationSpec,
-        label = "railActiveScale",
-    )
 
     val letterStyle = MaterialTheme.typography.labelMedium
     val activeColor = MaterialTheme.colorScheme.onBackground
     val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
     val textMeasurer = rememberTextMeasurer()
     // Diukur sekali per daftar huruf + gaya; drag hanya menggambar ulang Canvas.
-    val letterLayouts = remember(letters, letterStyle, textMeasurer) {
+    val letterLayouts = remember(letters, letterStyle, textMeasurer, density) {
         letters.map { letter ->
             textMeasurer.measure(
                 text = letter,
@@ -160,139 +123,185 @@ fun AlphabetRail(
         }
     }
 
-    Box(
-        modifier = modifier
-            .height(RailRowHeight * letters.size + RailTouchPadding * 2)
-            .semantics(mergeDescendants = true) {
-                // Compose versi ini belum punya Role.Slider; rangeInfo + setProgress membuat TalkBack membacanya sebagai SeekBar/penggeser.
-                contentDescription = description
-                stateDescription = activeLetterText
-                progressBarRangeInfo = ProgressBarRangeInfo(
-                    current = (activeIndex + 1).coerceAtLeast(1).toFloat(),
-                    range = 1f..letters.size.toFloat(),
-                    steps = (letters.size - 1).coerceAtLeast(0),
+    BoxWithConstraints(modifier = modifier) {
+        val touchPaddingPx = with(density) { RailTouchPadding.toPx() }
+        val desiredRowHeightPx = with(density) {
+            maxOf(RailRowHeight.toPx(), letterStyle.lineHeight.toPx())
+        }
+        val maxRowHeightPx = if (constraints.hasBoundedHeight) {
+            ((constraints.maxHeight - 2f * touchPaddingPx) / letters.size).coerceAtLeast(1f)
+        } else {
+            Float.POSITIVE_INFINITY
+        }
+        val rowHeightPx = desiredRowHeightPx.coerceAtMost(maxRowHeightPx).coerceAtLeast(1f)
+        val contentHeightPx = rowHeightPx * letters.size
+        val topPaddingPx = touchPaddingPx
+        // Saat tinggi dibatasi (font besar di layar pendek), glyph dan lingkaran ikut mengecil agar tidak tumpang tindih.
+        val glyphScale = (rowHeightPx / desiredRowHeightPx).coerceAtMost(1f)
+        val totalHeightDp = with(density) { (contentHeightPx + 2f * topPaddingPx).toDp() }
+        val firstCenterYPx = rowHeightPx / 2f
+        val lastCenterYPx = (letters.size - 1) * rowHeightPx + rowHeightPx / 2f
+        val sigmaPx = rowHeightPx * RailWaveSigmaRows
+        val railAnimationSpec: AnimationSpec<Float> = if (animationsEnabled) {
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+        } else {
+            snap()
+        }
+        // Posisi Y lingkaran digerakkan imperatif (pointerInput / efek huruf aktif),
+        // dibaca hanya di draw — tidak ada state yang dibaca komposisi per event seret.
+        val circleYAnim = remember(rowHeightPx) { Animatable(firstCenterYPx) }
+        LaunchedEffect(activeIndex, rowHeightPx, animationsEnabled) {
+            if (dragPos.floatValue < 0f && activeIndex in letters.indices) {
+                circleYAnim.animateTo(
+                    activeIndex * rowHeightPx + rowHeightPx / 2f,
+                    railAnimationSpec,
                 )
-                setProgress { value ->
-                    val index = (value.roundToInt() - 1).coerceIn(0, letters.lastIndex)
-                    latestOnSelected(letters[index])
-                    true
-                }
             }
-            .pointerInput(letters, contentHeightPx, topPaddingPx) {
-                detectTapGestures { position ->
-                    val index = railLetterIndexForOffset(
-                        position.y - topPaddingPx,
-                        contentHeightPx,
-                        letters.size,
+        }
+        val animatedScale by animateFloatAsState(
+            targetValue = if (railActive) RailActiveScale else 1f,
+            animationSpec = railAnimationSpec,
+            label = "railActiveScale",
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(totalHeightDp)
+                .semantics(mergeDescendants = true) {
+                    // Compose versi ini belum punya Role.Slider; rangeInfo + setProgress membuat TalkBack membacanya sebagai SeekBar/penggeser.
+                    contentDescription = description
+                    stateDescription = activeLetterText
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        current = (activeIndex + 1).coerceAtLeast(1).toFloat(),
+                        range = 1f..letters.size.toFloat(),
+                        steps = (letters.size - 1).coerceAtLeast(0),
                     )
-                    if (index >= 0) latestOnDragEnded(letters[index])
+                    setProgress { value ->
+                        val index = (value.roundToInt() - 1).coerceIn(0, letters.lastIndex)
+                        latestOnSelected(letters[index])
+                        true
+                    }
                 }
-            }
-            .pointerInput(letters, contentHeightPx, topPaddingPx) {
-                var lastIndex = -1
-                var lastSelected: String? = null
-                fun select(y: Float) {
-                    val offsetY = y - topPaddingPx
-                    val index = railLetterIndexForOffset(offsetY, contentHeightPx, letters.size)
-                    if (index < 0) return
-                    dragPos.floatValue = offsetY
-                    railScope.launch {
-                        circleYAnim.animateTo(
-                            offsetY.coerceIn(firstCenterYPx, lastCenterYPx),
-                            railAnimationSpec,
+                .pointerInput(letters, contentHeightPx, topPaddingPx) {
+                    detectTapGestures { position ->
+                        val index = railLetterIndexForOffset(
+                            position.y - topPaddingPx,
+                            contentHeightPx,
+                            letters.size,
+                        )
+                        if (index >= 0) latestOnDragEnded(letters[index])
+                    }
+                }
+                .pointerInput(letters, contentHeightPx, topPaddingPx, animationsEnabled) {
+                    var lastIndex = -1
+                    var lastSelected: String? = null
+                    fun select(y: Float) {
+                        val offsetY = y - topPaddingPx
+                        val index = railLetterIndexForOffset(offsetY, contentHeightPx, letters.size)
+                        if (index < 0) return
+                        dragPos.floatValue = offsetY
+                        railScope.launch {
+                            circleYAnim.animateTo(
+                                offsetY.coerceIn(firstCenterYPx, lastCenterYPx),
+                                railAnimationSpec,
+                            )
+                        }
+                        if (index == lastIndex) return
+                        lastIndex = index
+                        lastSelected = letters[index]
+                        dragIndex = index
+                        latestHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        latestOnSelected(letters[index])
+                    }
+                    fun endDrag() {
+                        val selected = lastSelected
+                        lastSelected = null
+                        lastIndex = -1
+                        if (selected != null) latestOnDragEnded(selected)
+                        dragPos.floatValue = -1f
+                        dragIndex = null
+                    }
+                    detectDragGestures(
+                        onDragStart = { position ->
+                            lastIndex = -1
+                            lastSelected = null
+                            select(position.y)
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            select(change.position.y)
+                        },
+                        onDragEnd = { endDrag() },
+                        onDragCancel = { endDrag() },
+                    )
+                }
+                .padding(
+                    start = if (side == AlphabetRailSide.Left) RailEdgeInset else 0.dp,
+                    end = if (side == AlphabetRailSide.Right) RailEdgeInset else 0.dp,
+                ),
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val centerX = size.width / 2f
+                val contentTop = (size.height - contentHeightPx) / 2f
+                val visualActiveIndex = if (railActive) activeIndex else -1
+                val drag = dragPos.floatValue.takeIf { it >= 0f }
+                letters.forEachIndexed { index, _ ->
+                    if (index == visualActiveIndex) return@forEachIndexed
+                    val centerRelY = index * rowHeightPx + rowHeightPx / 2f
+                    var bulgeX = 0f
+                    var pushY = 0f
+                    if (drag != null && animationsEnabled) {
+                        val delta = centerRelY - drag
+                        val weight = exp(-(delta * delta) / (2f * sigmaPx * sigmaPx))
+                        bulgeX = inwardSign * (maxBulgePx * weight).coerceIn(0f, maxBulgePx)
+                        pushY = sign(delta) * pushPx * weight
+                    }
+                    val x = centerX + bulgeX
+                    val y = contentTop + centerRelY + pushY
+                    val layout = letterLayouts[index]
+                    withTransform({
+                        translate(left = x, top = y)
+                        scale(scaleX = glyphScale, scaleY = glyphScale, pivot = Offset.Zero)
+                    }) {
+                        drawText(
+                            textLayoutResult = layout,
+                            color = inactiveColor,
+                            topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f),
                         )
                     }
-                    if (index == lastIndex) return
-                    lastIndex = index
-                    lastSelected = letters[index]
-                    dragIndex = index
-                    latestHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    latestOnSelected(letters[index])
                 }
-                fun endDrag() {
-                    val selected = lastSelected
-                    lastSelected = null
-                    lastIndex = -1
-                    if (selected != null) latestOnDragEnded(selected)
-                    dragPos.floatValue = -1f
-                    dragIndex = null
-                }
-                detectDragGestures(
-                    onDragStart = { position ->
-                        lastIndex = -1
-                        lastSelected = null
-                        select(position.y)
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        select(change.position.y)
-                    },
-                    onDragEnd = { endDrag() },
-                    onDragCancel = { endDrag() },
-                )
-            }
-            .padding(
-                start = if (side == AlphabetRailSide.Left) RailEdgeInset else 0.dp,
-                end = if (side == AlphabetRailSide.Right) RailEdgeInset else 0.dp,
-            ),
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val centerX = size.width / 2f
-            val contentTop = (size.height - contentHeightPx) / 2f
-            val visualActiveIndex = if (railActive) activeIndex else -1
-            val drag = dragPos.floatValue.takeIf { it >= 0f }
-            letters.forEachIndexed { index, _ ->
-                if (index == visualActiveIndex) return@forEachIndexed
-                val centerRelY = index * rowHeightPx + rowHeightPx / 2f
-                var bulgeX = 0f
-                var pushY = 0f
-                if (drag != null) {
-                    val delta = centerRelY - drag
-                    val weight = exp(-(delta * delta) / (2f * sigmaPx * sigmaPx))
-                    if (animationsEnabled) {
-                        bulgeX = inwardSign * (maxBulgePx * weight).coerceIn(0f, maxBulgePx)
+                if (visualActiveIndex in letters.indices) {
+                    val activeYContent = circleYAnim.value
+                    var activeBulgeX = 0f
+                    if (drag != null && animationsEnabled) {
+                        val delta = activeYContent - drag
+                        val weight = exp(-(delta * delta) / (2f * sigmaPx * sigmaPx))
+                        activeBulgeX = inwardSign * (maxBulgePx * weight).coerceIn(0f, maxBulgePx)
                     }
-                    pushY = sign(delta) * pushPx * weight
-                }
-                val x = centerX + bulgeX
-                val y = contentTop + centerRelY + pushY
-                val layout = letterLayouts[index]
-                withTransform({
-                    translate(left = x, top = y)
-                }) {
-                    drawText(
-                        textLayoutResult = layout,
-                        color = inactiveColor.copy(alpha = if (railActive) 1f else RailInactiveAlpha),
-                        topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f),
-                    )
-                }
-            }
-            if (visualActiveIndex in letters.indices) {
-                val activeYContent = circleYAnim.value
-                var activeBulgeX = 0f
-                if (drag != null && animationsEnabled) {
-                    val delta = activeYContent - drag
-                    val weight = exp(-(delta * delta) / (2f * sigmaPx * sigmaPx))
-                    activeBulgeX = inwardSign * (maxBulgePx * weight).coerceIn(0f, maxBulgePx)
-                }
-                val activeX = centerX + activeBulgeX
-                val activeY = contentTop + activeYContent
-                val layout = letterLayouts[visualActiveIndex]
-                drawCircle(
-                    color = activeColor,
-                    radius = circleBaseRadiusPx * animatedScale,
-                    center = Offset(activeX, activeY),
-                    style = Stroke(width = strokeWidthPx),
-                )
-                withTransform({
-                    translate(left = activeX, top = activeY)
-                    scale(scaleX = animatedScale, scaleY = animatedScale, pivot = Offset.Zero)
-                }) {
-                    drawText(
-                        textLayoutResult = layout,
+                    val activeX = centerX + activeBulgeX
+                    val activeY = contentTop + activeYContent
+                    val layout = letterLayouts[visualActiveIndex]
+                    drawCircle(
                         color = activeColor,
-                        topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f),
+                        radius = circleBaseRadiusPx * glyphScale * animatedScale,
+                        center = Offset(activeX, activeY),
+                        style = Stroke(width = strokeWidthPx * glyphScale),
                     )
+                    withTransform({
+                        translate(left = activeX, top = activeY)
+                        scale(
+                            scaleX = animatedScale * glyphScale,
+                            scaleY = animatedScale * glyphScale,
+                            pivot = Offset.Zero,
+                        )
+                    }) {
+                        drawText(
+                            textLayoutResult = layout,
+                            color = activeColor,
+                            topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f),
+                        )
+                    }
                 }
             }
         }
@@ -301,16 +310,15 @@ fun AlphabetRail(
 
 @Composable
 private fun AlphabetRailPreviewContent(
-    darkTheme: Boolean,
     activeLetter: String = "E",
     isActive: Boolean = false,
 ) {
-    XypiTheme(darkTheme = darkTheme) {
+    XypiTheme {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .padding(vertical = 8.dp),
+                .padding(vertical = Space.xs),
         ) {
             AlphabetRail(
                 letters = listOf("A", "B", "C", "D", "E", "F", "G", "H", "I", "K", "M", "S"),
@@ -318,7 +326,7 @@ private fun AlphabetRailPreviewContent(
                 onLetterSelected = {},
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .width(48.dp),
+                    .width(Sizes.railWidth),
                 isActive = isActive,
             )
         }
@@ -327,24 +335,18 @@ private fun AlphabetRailPreviewContent(
 
 @Preview(showBackground = true, widthDp = 120, heightDp = 320)
 @Composable
-private fun AlphabetRailPreviewLight() {
-    AlphabetRailPreviewContent(darkTheme = false)
-}
-
-@Preview(showBackground = true, widthDp = 120, heightDp = 320)
-@Composable
 private fun AlphabetRailPreviewDark() {
-    AlphabetRailPreviewContent(darkTheme = true)
+    AlphabetRailPreviewContent()
 }
 
 @Preview(showBackground = true, widthDp = 120, heightDp = 320, fontScale = 2f)
 @Composable
 private fun AlphabetRailPreviewLargeFont() {
-    AlphabetRailPreviewContent(darkTheme = false)
+    AlphabetRailPreviewContent()
 }
 
 @Preview(showBackground = true, widthDp = 120, heightDp = 320)
 @Composable
 private fun AlphabetRailPreviewActive() {
-    AlphabetRailPreviewContent(darkTheme = false, activeLetter = "S", isActive = true)
+    AlphabetRailPreviewContent(activeLetter = "S", isActive = true)
 }

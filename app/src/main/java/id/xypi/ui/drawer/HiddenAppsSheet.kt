@@ -7,25 +7,31 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import id.xypi.R
 import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
-import id.xypi.ui.components.NoteText
-import id.xypi.ui.components.SectionTitle
+import id.xypi.ui.components.ActionRow
+import id.xypi.ui.components.SectionFooter
 import id.xypi.ui.components.StateMessage
-import id.xypi.ui.components.TextRow
+import id.xypi.ui.theme.Card
+import id.xypi.ui.theme.Ink
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
+import id.xypi.ui.theme.SwitchOff
+import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,42 +52,61 @@ fun HiddenAppsSheet(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         ),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Card,
+        shape = XypiShapes.cardTop,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = SwitchOff) },
     ) {
         // verticalScroll: sheet membungkus isi pendek, isi panjang dibatasi tinggi layar lalu digulir.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Sizes.pageMargin, vertical = Space.sm),
+                .padding(top = Space.xs, bottom = Space.md),
         ) {
-            SectionTitle(text = stringResource(R.string.settings_hidden_title))
-            Spacer(Modifier.height(Space.xs))
+            Text(
+                text = stringResource(R.string.settings_hidden_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = Ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Sizes.pageMargin),
+            )
+            Spacer(Modifier.height(Space.sm))
             when (loadState) {
                 AppLoadState.Loading -> StateMessage(
                     text = stringResource(R.string.common_loading_apps),
+                    modifier = Modifier.padding(horizontal = Sizes.pageMargin),
                 )
 
                 AppLoadState.Failed -> StateMessage(
                     text = stringResource(R.string.common_load_failed_apps),
                     actionLabel = stringResource(R.string.common_retry),
                     onAction = onRetryLoadApps,
+                    modifier = Modifier.padding(horizontal = Sizes.pageMargin),
                 )
 
                 is AppLoadState.Loaded -> if (hiddenApps.isEmpty()) {
-                    NoteText(text = stringResource(R.string.settings_hidden_empty))
+                    SectionFooter(
+                        text = stringResource(R.string.settings_hidden_empty),
+                        modifier = Modifier.padding(horizontal = Sizes.pageMargin),
+                    )
                     Spacer(Modifier.height(Space.xs))
-                    NoteText(text = stringResource(R.string.hidden_empty_hint))
+                    SectionFooter(
+                        text = stringResource(R.string.hidden_empty_hint),
+                        modifier = Modifier.padding(horizontal = Sizes.pageMargin),
+                    )
                 } else {
-                    hiddenApps.forEach { entry ->
-                        TextRow(
+                    hiddenApps.forEachIndexed { index, entry ->
+                        ActionRow(
                             label = AppListLogic.displayLabel(entry, customLabels),
-                            labelStyle = MaterialTheme.typography.headlineSmall,
                             onClick = {
                                 // Tutup sheet dulu agar peluncuran aplikasi tidak bertumpuk dengan sheet.
                                 onDismiss()
                                 onAppClick(entry)
                             },
+                            labelMaxLines = 1,
+                            showDivider = index != hiddenApps.lastIndex,
                         )
                     }
                 }
@@ -108,11 +133,10 @@ private val PreviewHiddenCustomLabels = mapOf(
 
 @Composable
 private fun HiddenAppsSheetPreviewContent(
-    darkTheme: Boolean,
     hiddenApps: List<AppEntry>,
     loadState: AppLoadState,
 ) {
-    XypiTheme(darkTheme = darkTheme) {
+    XypiTheme {
         HiddenAppsSheet(
             hiddenApps = hiddenApps,
             customLabels = PreviewHiddenCustomLabels,
@@ -126,19 +150,8 @@ private fun HiddenAppsSheetPreviewContent(
 
 @Preview(showBackground = true)
 @Composable
-private fun HiddenAppsSheetPreviewLight() {
-    HiddenAppsSheetPreviewContent(
-        darkTheme = false,
-        hiddenApps = PreviewHiddenApps,
-        loadState = AppLoadState.Loaded(PreviewHiddenApps),
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
 private fun HiddenAppsSheetPreviewDark() {
     HiddenAppsSheetPreviewContent(
-        darkTheme = true,
         hiddenApps = PreviewHiddenApps,
         loadState = AppLoadState.Loaded(PreviewHiddenApps),
     )
@@ -148,7 +161,6 @@ private fun HiddenAppsSheetPreviewDark() {
 @Composable
 private fun HiddenAppsSheetPreviewLargeFont() {
     HiddenAppsSheetPreviewContent(
-        darkTheme = false,
         hiddenApps = PreviewHiddenApps,
         loadState = AppLoadState.Loaded(PreviewHiddenApps),
     )
@@ -158,7 +170,6 @@ private fun HiddenAppsSheetPreviewLargeFont() {
 @Composable
 private fun HiddenAppsSheetPreviewEmpty() {
     HiddenAppsSheetPreviewContent(
-        darkTheme = false,
         hiddenApps = emptyList(),
         loadState = AppLoadState.Loaded(emptyList()),
     )
@@ -168,7 +179,6 @@ private fun HiddenAppsSheetPreviewEmpty() {
 @Composable
 private fun HiddenAppsSheetPreviewLoading() {
     HiddenAppsSheetPreviewContent(
-        darkTheme = false,
         hiddenApps = emptyList(),
         loadState = AppLoadState.Loading,
     )
@@ -178,7 +188,6 @@ private fun HiddenAppsSheetPreviewLoading() {
 @Composable
 private fun HiddenAppsSheetPreviewFailed() {
     HiddenAppsSheetPreviewContent(
-        darkTheme = false,
         hiddenApps = emptyList(),
         loadState = AppLoadState.Failed,
     )

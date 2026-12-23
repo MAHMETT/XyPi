@@ -52,10 +52,10 @@ fun XypiScaffold(
 }
 
 @Composable
-private fun XypiScaffoldPreviewContent(darkTheme: Boolean) {
-    XypiTheme(darkTheme = darkTheme) {
+private fun XypiScaffoldPreviewContent() {
+    XypiTheme {
         XypiScaffold {
-            SectionTitle("Pengaturan")
+            PageTitle("Pengaturan")
             Spacer(Modifier.height(Space.sm))
             NoteText("Contoh isi halaman di dalam scaffold.")
         }
@@ -64,18 +64,12 @@ private fun XypiScaffoldPreviewContent(darkTheme: Boolean) {
 
 @Preview(showBackground = true)
 @Composable
-private fun XypiScaffoldPreviewLight() {
-    XypiScaffoldPreviewContent(darkTheme = false)
-}
-
-@Preview(showBackground = true)
-@Composable
 private fun XypiScaffoldPreviewDark() {
-    XypiScaffoldPreviewContent(darkTheme = true)
+    XypiScaffoldPreviewContent()
 }
 
 @Preview(showBackground = true, fontScale = 2f)
 @Composable
 private fun XypiScaffoldPreviewLargeFont() {
-    XypiScaffoldPreviewContent(darkTheme = false)
+    XypiScaffoldPreviewContent()
 }

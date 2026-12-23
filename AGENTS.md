@@ -24,7 +24,7 @@ app/src/main/java/<paket>/
 
 ## Peran
 - **Orchestrator:** pecah satu tugas dari `TASKS.md`, delegasikan, verifikasi kriteria.
-- **Designer:** hanya `ui/`, ikuti `DESIGN.md`, sertakan `@Preview` terang, gelap, dan font 200%.
+- **Designer:** hanya `ui/`, ikuti `DESIGN.md`, sertakan `@Preview` gelap dan font 200%.
 - **Coding:** data, logika, dan tes.
 
 ## Selesai berarti

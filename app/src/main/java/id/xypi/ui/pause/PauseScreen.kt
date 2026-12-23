@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,11 +14,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import id.xypi.R
-import id.xypi.ui.components.TextAction
-import id.xypi.ui.components.TextRow
+import id.xypi.ui.components.SheetActionRow
 import id.xypi.ui.components.XypiDialog
+import id.xypi.ui.components.XypiTextField
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
 
@@ -50,13 +50,15 @@ fun PauseScreen(
                 text = stringResource(R.string.pause_session_body),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(Space.sm))
-            SessionDurationLogic.PRESETS.forEach { minutes ->
-                TextRow(
+            SessionDurationLogic.PRESETS.forEachIndexed { index, minutes ->
+                SheetActionRow(
                     label = stringResource(R.string.settings_limit_minutes, minutes),
-                    labelStyle = MaterialTheme.typography.titleLarge,
                     onClick = { onChoose(minutes) },
+                    showDivider = index != SessionDurationLogic.PRESETS.lastIndex,
                 )
             }
             Spacer(Modifier.height(Space.sm))
@@ -66,32 +68,27 @@ fun PauseScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(Space.xs))
-            OutlinedTextField(
+            XypiTextField(
                 value = customText,
                 onValueChange = { customText = it },
-                label = { Text(stringResource(R.string.pause_session_custom_hint)) },
-                singleLine = true,
-                isError = customInvalid,
-                supportingText = if (customInvalid) {
-                    {
-                        Text(
-                            text = stringResource(R.string.pause_session_custom_error),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+                label = stringResource(R.string.pause_session_custom_hint),
+                errorText = if (customInvalid) {
+                    stringResource(R.string.pause_session_custom_error)
                 } else {
                     null
                 },
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
             )
         },
         actions = {
-            TextAction(
+            SheetActionRow(
                 label = stringResource(R.string.pause_cancel),
                 onClick = onCancel,
+                showDivider = true,
             )
-            TextAction(
+            SheetActionRow(
                 label = stringResource(R.string.pause_open),
                 onClick = { customMinutes?.let(onChoose) },
                 enabled = customMinutes != null,
@@ -101,22 +98,10 @@ fun PauseScreen(
     )
 }
 
-@Preview(showBackground = true)
-@Composable
-private fun PauseScreenPreviewLight() {
-    XypiTheme(darkTheme = false) {
-        PauseScreen(
-            appLabel = "Instagram",
-            onChoose = {},
-            onCancel = {},
-        )
-    }
-}
-
-@Preview(showBackground = true)
+@Preview(showBackground = true, widthDp = 390, heightDp = 640)
 @Composable
 private fun PauseScreenPreviewDark() {
-    XypiTheme(darkTheme = true) {
+    XypiTheme {
         PauseScreen(
             appLabel = "Instagram",
             onChoose = {},
@@ -125,10 +110,10 @@ private fun PauseScreenPreviewDark() {
     }
 }
 
-@Preview(showBackground = true, fontScale = 2f)
+@Preview(showBackground = true, widthDp = 390, heightDp = 640, fontScale = 2f)
 @Composable
 private fun PauseScreenPreviewLargeFont() {
-    XypiTheme(darkTheme = false) {
+    XypiTheme {
         PauseScreen(
             appLabel = "Instagram",
             onChoose = {},
