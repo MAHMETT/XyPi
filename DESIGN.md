@@ -2,7 +2,7 @@
 
 ## Arah: "Pengaturan iOS gelap"
 
-Launcher teks yang tenang dan cepat dipindai, memakai bahasa visual pengaturan iOS dalam mode gelap: latar hitam, kartu terkelompok, switch hijau, back link biru, dan section header/footer abu. Motif identitas yang dipertahankan adalah huruf Atkinson Hyperlegible Next dan rel huruf di tepi daftar.
+Launcher teks yang tenang dan cepat dipindai, memakai bahasa visual pengaturan iOS dalam mode gelap: latar hitam, kartu terkelompok, switch hijau, tombol kembali biru, dan section header/footer abu. Motif identitas yang dipertahankan adalah huruf Atkinson Hyperlegible Next dan rel huruf di tepi daftar.
 
 **Keputusan pemilik, 23 Des 2026:**
 - **R-30 (clone produk populer) di-override eksplisit.** Pemilik meminta tampilan mengikuti iOS Apple dengan referensi screenshot pengaturan iOS. Yang diambil adalah pola pengelompokan, warna, dan kontrol; ikon aplikasi Apple, logo, dan konten Apple tidak ditiru.
@@ -17,7 +17,7 @@ Dial: **ENERGY 1 / RHYTHM 2 / MOTION 2**. Tenang, tanpa dekorasi; kartu seragam 
 1. Satu lapisan kontainer: kartu terkelompok di atas latar hitam. Tidak ada kartu di dalam kartu, bayangan, blur, glow, atau gradasi.
 2. Kartu adalah pengelompokan, bukan tombol. Baris di dalamnya yang interaktif.
 3. Teks adalah antarmuka. Hierarki dari ukuran, bobot, jarak, dan warna peran. Tanpa emoji, badge dekoratif, atau angka dekoratif.
-4. Satu aksen interaktif: biru. Hijau hanya status switch aktif. Merah hanya error. Tidak ada warna status dekoratif lain.
+4. Satu aksen interaktif: biru. Hijau hanya status switch aktif. Merah hanya error dan aksi destruktif. Tidak ada warna status dekoratif lain.
 5. Bahasa Indonesia netral, tidak menghakimi. Data tidak pernah keluar dari HP.
 6. Target sentuh minimal 48 dp; margin halaman 20 dp.
 
@@ -31,12 +31,12 @@ Dial: **ENERGY 1 / RHYTHM 2 / MOTION 2**. Tenang, tanpa dekorasi; kartu seragam 
 | `Separator` | #272729 | garis pemisah di dalam kartu | Hairline dekoratif, bukan batas kontrol |
 | `Ink` | #FFFFFF | teks utama, ikon aktif | Kontras maksimum di kartu gelap |
 | `Secondary` | #8E8E93 | section header/footer, nilai, tanggal, chevron | Abu sekunder iOS; 5,22:1 di kartu |
-| `Link` | #2A91FF | back link, aksi teks, centang terpilih | Biru interaktif; #0A84FF hanya 4,25:1 di `CardPressed`, dinaikkan agar 4,86:1 |
+| `Link` | #2A91FF | ikon kembali, aksi teks, centang terpilih | Biru interaktif; #0A84FF hanya 4,25:1 di `CardPressed`, dinaikkan agar 4,86:1 |
 | `Primary` | #1A6FD4 | isi tombol utama | Biru lebih gelap agar teks putih 4,92:1 |
 | `PrimaryPressed` | #155DB6 | tombol utama ditekan | Tetap 6,42:1 untuk teks putih |
 | `SwitchOn` | #2E9E4B | track switch aktif | #2ED259 dengan thumb putih hanya 2,00:1; digelapkan agar 3,44:1 |
 | `SwitchOff` | #6C6C70 | track switch mati, border field/pill/search | #3A393E di kartu hanya 1,49:1; dinaikkan agar 3,25:1 |
-| `Error` | #FF453A | teks dan garis error validasi | Merah status iOS; 4,99:1 di kartu |
+| `Error` | #FF453A | error validasi dan aksi destruktif | Merah status iOS; 4,99:1 di kartu |
 | `FieldFill` | #2C2C2E | isi field teks di dialog | Memisahkan field dari kartu; dibatasi outline |
 | `Placeholder` | #AEAEB2 | placeholder field dan teks field nonaktif | #8E8E93 di #2C2C2E hanya 4,27:1 |
 | `Focus` | #FFFFFF | outline fokus 2 dp | 17,01:1 di kartu |
@@ -53,7 +53,7 @@ Tidak ada dynamic color Android. Tidak ada token terang.
 
 | Peran | Gaya Material | Ukuran / tinggi | Bobot |
 |---|---|---|---|
-| Judul halaman | `headlineLarge` | 32 / 40 | 600 |
+| Judul bar halaman | `titleMedium` | 16 / 24, maks 2 baris, ellipsis | 600 |
 | Judul dialog/sheet | `headlineSmall` | 20 / 28 | 600 |
 | Label baris | `bodyLarge` | 16 / 24 | 400 |
 | Nilai baris | `bodyLarge` | 16 / 24 | 400 |
@@ -66,7 +66,7 @@ Tidak ada dynamic color Android. Tidak ada token terang.
 | Input dan placeholder | `bodyLarge` | 16 / 24 | 400 |
 | Rel huruf kompak | `labelMedium` | 10 / 14 | 600 |
 
-Nama aplikasi panjang dipotong elipsis satu baris. Label pengaturan boleh dua baris. Judul halaman dan dialog membungkus.
+Nama aplikasi panjang dipotong elipsis satu baris. Label pengaturan boleh dua baris. Judul bar halaman maksimal dua baris dengan ellipsis dan teks penuh tetap dibaca TalkBack; judul dialog membungkus.
 
 ## Bentuk dan ukuran
 
@@ -116,8 +116,7 @@ Drawer (rel di kanan)
 
 Pengaturan (Menu)
 +----------------------------------+
-| < Kembali                        |
-| Pengaturan                       |
+| <           Pengaturan           |
 | UMUM                             |
 | +------------------------------+ |
 | | Izin & layanan    2 dari 3 > | |
@@ -133,25 +132,26 @@ Pengaturan (Menu)
 +----------------------------------+
 ```
 
-Kartu memakai inset 20 dp di sisi tanpa rel; di sisi rel, daftar memakai gutter 68 dp agar rel 48 dp tidak menutupi baris. Rel tidak tampil saat pencarian aktif.
+Kartu memakai inset 20 dp di sisi tanpa rel; di sisi rel, daftar memakai gutter 68 dp agar rel 48 dp tidak menutupi baris. Rel tidak tampil saat pencarian aktif. Header halaman adalah satu bar: chevron kembali di kiri, judul di tengah, slot kanan 48 dp; helper dan progress berada di bawah bar.
 
 ## Komponen
 
 - **GroupedCard:** permukaan `Card`, radius 10 dp, anak berupa baris. Untuk daftar lazy, tiap baris memakai `Surface` dengan bentuk atas, tengah, atau bawah agar tampil sebagai satu kartu tanpa menyusun seluruh daftar sekaligus.
 - **CardDivider:** hairline `Separator` 1 dp, inset kiri 20 dp, tidak muncul setelah baris terakhir.
-- **ValueRow:** label `Ink`, nilai `Secondary`, chevron dekoratif kanan. Status: default, pressed (`CardPressed`), fokus (outline putih 2 dp), disabled (teks `Secondary`).
+- **ValueRow:** label `Ink`, nilai `Secondary`, chevron dekoratif kanan. Status: default, pressed (`CardPressed`), fokus (outline putih 2 dp), disabled (teks `Secondary`). Parameter opsional `expanded` menambah aksi semantics buka/tutup untuk pemicu dropdown. "Posisi rel huruf" di Pengaturan memakai baris ini dengan dropdown inline, bukan halaman terpisah.
+- **ChoiceDropdownMenuItem:** item dropdown pilihan tunggal: teks `bodyLarge` `Ink`, tinggi minimal 48 dp, centang `Link` 24 dp hanya saat terpilih, semantics `selected`. Dipakai dropdown rentang Stats dan posisi rel huruf.
 - **SwitchRow:** seluruh baris dapat diketuk; `toggleable` dengan peran `Switch` dan `stateDescription` dari pemanggil ("Aktif"/"Mati"/"Tersembunyi"/"Tampil"). Track `SwitchOn`/`SwitchOff`, thumb putih, border transparan. Status: on, off, pressed, fokus, disabled. Tidak ada teks status terlihat.
 - **CheckRow:** centang biru `Link` di kanan saat terpilih, tanpa membalik warna baris. Peran `Checkbox` untuk multi-pilih dan `RadioButton` di dalam `selectableGroup` untuk pilihan tunggal. Status: terpilih, tidak terpilih, pressed, fokus, disabled.
 - **ActionRow:** baris aplikasi tanpa chevron; nama 1 baris elipsis; pressed `CardPressed`; mendukung tekan lama dengan label aksesibilitas ("Menu aplikasi").
-- **SheetActionRow:** aksi penuh biru `Link` di tengah, tinggi minimal 48 dp, pemisah hairline; utama SemiBold, sekunder Normal; disabled `Secondary`.
-- **SearchField:** kapsul `Card` radius 10 dp, border `SwitchOff` 1 dp, fokus putih 2 dp. Ikon cari kiri dekoratif, placeholder `Placeholder`, tombol hapus 48 dp hanya saat teks terisi. Debounce, fokus, dan IME diatur pemanggil.
-- **XypiTextField:** label terlihat di atas; kotak `FieldFill` dengan outline `Secondary`; fokus `Link` 2 dp; error `Error` 2 dp. Teks error/helper selalu di bawah kotak pada permukaan induk, tidak pernah di atas `FieldFill`. Placeholder dan teks disabled memakai `Placeholder`.
-- **BackHeader + PageTitle:** back link biru berisi chevron dan label ("Kembali" atau "Pengaturan"), target 48 dp; judul halaman `PageTitle` ada di konten, bukan di bar, agar aman pada font 200%.
-- **XypiDialog:** alert `Card` radius 14 dp, lebar maksimum 320 dp, judul tengah, konten dapat digulir, `imePadding`, aksi `SheetActionRow`. Tanpa animasi masuk khusus.
-- **Sheet:** `ModalBottomSheet` berlatar `Card`, sudut atas 10 dp, grabber `SwitchOff`. Hidden sheet berisi baris `ActionRow` langsung di permukaan; context menu berisi header abu di tengah dan aksi `SheetActionRow` biru.
+- **SheetActionRow:** aksi penuh di tengah, tinggi minimal 48 dp, pemisah hairline; normal `Link`, utama SemiBold, destructive `Error`, disabled `Secondary`.
+- **SearchField:** kapsul `Card` radius 10 dp, border `SwitchOff` 1 dp, fokus putih 2 dp. Ikon cari kiri dekoratif, placeholder `Placeholder`, tombol hapus 48 dp hanya saat teks terisi. Field sendiri stateless. Di drawer, parent menyimpan holder state mentah (`rememberSaveable`) tetapi tidak membacanya; `DrawerSearchBar` memegang nilai mentah dan menunda emit 120 ms ke `appliedQuery`, sehingga ketikan tidak me-recompose daftar. Fokus dan IME diatur `DrawerSearchBar`; rail disembunyikan saat query diterapkan tidak kosong.
+- **XypiTextField:** label terlihat di atas; kotak `FieldFill` dengan outline `Secondary`; fokus `Link` 2 dp; error `Error` 2 dp. Teks error/helper selalu di bawah kotak pada permukaan induk, tidak pernah di atas `FieldFill`. Placeholder dan teks disabled memakai `Placeholder`. Di Pause, label "Kustom" dan helper "Menit (1-120)" memakai komponen ini; error menggantikan helper saat input tidak valid.
+- **PageHeader:** satu bar tanpa kartu atau divider: slot kiri 48 dp berisi ikon chevron `Link` dengan contentDescription "Kembali" (atau `Spacer` 48 dp bila tanpa tombol kembali, misalnya langkah 0 Onboarding), judul `titleMedium` SemiBold `Ink` di tengah maksimal 2 baris dengan ellipsis dan `semantics { heading() }`, slot kanan `Spacer` 48 dp. Helper dan progress berada di bawah bar. Scaffold memakai `topMargin` default 8 dp di bawah `safeDrawing`; tidak ada judul halaman besar terpisah atau back link berlabel.
+- **XypiAlertCard dan XypiDialog:** `XypiAlertCard` adalah kartu alert `Card` radius 14 dp, lebar maksimum 320 dp, judul `headlineSmall` di tengah, konten dapat digulir, `imePadding`, aksi `SheetActionRow`. `XypiDialog` membungkusnya dalam `Dialog` dan dipakai Rename serta HiddenNoLock. Pause dan Block tidak memakai `Dialog`: keduanya merender `XypiAlertCard` langsung di window Activity translucent lewat `ModalScrim` (latar `scrim` alpha 0,54, tap scrim memanggil batal/keluar, `BackHandler` yang sama, kartu menelan tap, padding `safeDrawing` dan IME). Tidak ada animasi masuk khusus.
+- **Sheet:** `ModalBottomSheet` berlatar `Card`, sudut atas 10 dp, grabber `SwitchOff`. Hidden sheet memakai judul `headlineSmall` `Ink` di tengah, baris `ActionRow` langsung di permukaan (sudut baris tetap persegi karena sheet adalah kartunya), dan empty satu baris terpusat. Context menu memakai header nama aplikasi `headlineSmall` SemiBold `Ink` di tengah maksimal 2 baris; urutan aksi netral Favorit, Ganti nama, Tandai/Hapus pengganggu, Info aplikasi (Normal, `Link`); jarak 8 dp; Sembunyikan (`Error`, destructive); jarak 8 dp; Batal (SemiBold, `Link`, memanggil `onDismiss`). Daftar dapat digulir; alasan favorit penuh tampil sebagai footer di bawah baris Favorit.
 - **Pill melayang:** kapsul `Card` dengan border 1 dp `SwitchOff`, ikon `Ink`, divider `Separator`, pressed `CardPressed`, radius `pill`. Ciut/melebar 120 ms dengan fade dan lebar; tombol nonaktif selama transisi. Tombol panah adalah simpul yang sama saat ciut dan melebar.
-- **Rel huruf:** lihat bagian khusus.
-- **Stats:** kartu ringkasan rentang + total; kartu tren 7 hari; kartu aplikasi teratas dengan donut + legenda; kartu pengganggu dengan gauge + legenda. Semua grafik grayscale, tanpa aksen biru/hijau.
+- **Rel huruf:** lihat bagian khusus. Pengaturan posisi rel ada di menu Pengaturan sebagai dropdown inline "Kanan / Kiri"; tidak ada halaman rel terpisah.
+- **Stats:** kartu ringkasan rentang + total; kartu tren 7 hari; kartu aplikasi teratas dengan donut + legenda; kartu pengganggu dengan gauge + legenda. Semua grafik grayscale, tanpa aksen biru/hijau. Gauge memakai `Column` lebar 180 dp: Canvas 100 dp lalu persen dan label di bawahnya, sehingga tinggi kartu mengikuti teks dan tidak terpotong pada font 200%.
 
 ## Rel huruf
 
@@ -169,16 +169,25 @@ Kartu memakai inset 20 dp di sisi tanpa rel; di sisi rel, daftar memakai gutter 
 - Pill: fade + lebar 120 ms; saat skala animasi 0 memakai `snap`.
 - Rel: pegas tanpa pantulan dan gelombang interaktif; saat skala 0 semua snap dan tanpa deformasi.
 - Switch: animasi thumb/track bawaan Material3; ikut skala animasi sistem.
-- Sheet: transisi bawaan `ModalBottomSheet`; dialog memakai kemunculan window bawaan tanpa animasi kustom.
+- Sheet: transisi bawaan `ModalBottomSheet`; Rename dan HiddenNoLock memakai kemunculan window `Dialog` bawaan; Pause dan Block tampil langsung di window Activity dengan `ModalScrim` tanpa animasi masuk khusus.
 - **Catatan implementasi:** `LocalMotionDurationScale` tidak tersedia di compose-ui 1.13.1. Skala animasi sistem dibaca reaktif lewat `ContentObserver` pada `Settings.Global.ANIMATOR_DURATION_SCALE`, sehingga perubahan setelan berlaku tanpa membuka ulang layar.
 - Tidak ada animasi masuk kartu, loop, shimmer, parallax, atau scroll-reveal.
+
+## Sesi dan modal
+
+- Setelah pengaturan selesai dimuat, tap aplikasi pengganggu saat data sesi belum `loaded` diperlakukan sebagai tanpa sesi sehingga pemilih durasi tampil; aplikasi non-pengganggu dan exempt menunggu data sesi.
+- Aplikasi pengganggu dibuka langsung dari drawer hanya bila layanan batas waktu sedang melacak dan sesi aktif masih punya sisa waktu.
+- Bila layanan batas waktu tidak aktif, sesi tersimpan dianggap kedaluwarsa saat aplikasi pengganggu dibuka dari drawer; yang tampil adalah modal waktu habis dengan pilihan Keluar dan Perpanjang.
+- Pemberian sesi baru dari pemilih durasi mengganti sesi basi, tetapi tidak pernah menimpa sesi aktif yang sedang dilacak layanan dan masih punya sisa waktu. Bila layanan batas waktu belum berjalan, pemberian sesi dari pemilih durasi ikut menyalakannya; tanpa autostart saat boot.
+- Layanan batas waktu mencoba ulang membuka modal setiap 30 detik selama aplikasi pengganggu masih di depan, dan mencatat `MODAL_ATTEMPT` (`kind=pause` atau `kind=block`) ke log batas waktu.
+- Pause dan Block memakai `ModalScrim` langsung di window Activity translucent; tap scrim dan tombol Back memanggil callback batal/keluar yang sama seperti sebelumnya.
 
 ## Teks antarmuka
 
 | Situasi | Teks |
 |---|---|
 | Favorit kosong | Tekan lama aplikasi untuk menambah favorit. |
-| Aplikasi tersembunyi kosong | Tidak ada aplikasi tersembunyi. Tekan lama aplikasi di daftar, lalu pilih Sembunyikan untuk menambahkannya. |
+| Aplikasi tersembunyi kosong | Belum ada aplikasi tersembunyi. Tekan lama aplikasi, lalu pilih Sembunyikan. |
 | Halaman Aplikasi tersembunyi | Aplikasi tersembunyi tidak tampil di daftar utama. Ketuk baris untuk menyembunyikan atau menampilkan. |
 | Gerbang kunci | Buka kunci perangkat untuk melanjutkan. |
 | Kunci layar belum aktif | Buat kunci layar di pengaturan HP dulu untuk membuka aplikasi tersembunyi. |
@@ -186,8 +195,10 @@ Kartu memakai inset 20 dp di sisi tanpa rel; di sisi rel, daftar memakai gutter 
 | Izin tampil di atas aplikasi belum aktif | Izin tampil di atas aplikasi belum aktif. Ketuk untuk membuka xypi. |
 | Layanan mati | Batas waktu tidak aktif. Ketuk untuk menyalakan lagi. |
 | Pencarian kosong | Tidak ada aplikasi yang cocok. |
+| Drawer kosong | Tidak ada aplikasi. |
 | Tombol pencarian | Cari aplikasi / Hapus pencarian |
-| Menu aplikasi | Tambah favorit, Hapus dari favorit, Ganti nama, Sembunyikan, Tandai pengganggu, Hapus tanda pengganggu, Info aplikasi |
+| Menu aplikasi | Tambah favorit / Hapus dari favorit, Ganti nama, Tandai pengganggu / Hapus tanda pengganggu, Info aplikasi, Sembunyikan, Batal |
+| Favorit penuh | Favorit sudah 7. Hapus satu favorit untuk menambah yang lain. |
 | Jeda sadar | Buka (aplikasi)?, Pilih durasi untuk membuka aplikasi ini., 15/30/60 menit, Kustom, Menit (1-120), Tidak jadi, Buka |
 | Jeda habis | Waktu (aplikasi) habis., Sesi untuk aplikasi ini sudah berakhir., Keluar, Perpanjang |
 | Ganti nama | Ganti nama, Nama tampilan, Kosongkan untuk memakai nama asli., Simpan, Batal |
@@ -203,6 +214,12 @@ Kartu memakai inset 20 dp di sisi tanpa rel; di sisi rel, daftar memakai gutter 
 - [ ] Tidak ada ikon aplikasi, logo, atau font selain Atkinson Hyperlegible Next.
 - [ ] Target sentuh minimal 48 dp; satu tangan; TalkBack mengumumkan peran Switch/Checkbox/RadioButton/Button dan statusnya.
 - [ ] Rel bisa dipakai TalkBack, arah kiri/kanan, getar, dan tidak tumpang tindih pada font 200%.
+- [ ] Header halaman satu bar: TalkBack membaca tombol kembali lalu judul sebagai heading; judul panjang maksimal 2 baris/ellipsis pada font 200%; tidak ada judul halaman ganda di konten.
+- [ ] Posisi rel huruf adalah dropdown inline di menu Pengaturan; TalkBack mengumumkan nilai, tombol, dan aksi buka/tutup; tidak ada halaman rel terpisah.
+- [ ] Context sheet: urutan dan emphasis sesuai; Sembunyikan merah destructive; Batal memanggil dismiss; footer favorit penuh hanya saat aksi favorit disabled; dapat digulir pada font 200%.
+- [ ] Empty hidden sheet satu baris terpusat dan empty drawer terpusat; tidak ada copy dua baris.
+- [ ] Search: ketikan cepat hanya memicu satu pembaruan daftar setelah 120 ms; query mentah tidak me-recompose daftar; hasil kosong menampilkan pesan.
+- [ ] Modal Pause/Block tampil langsung di window Activity translucent; tap scrim dan Back memanggil callback yang sama; perilaku sesi mengikuti bagian Sesi dan modal.
 - [ ] Kontras terverifikasi: `Ink/Card` 17,01; `Secondary/Card` 5,22; `Secondary/Bg` 6,44; `Link/Card` 5,34; `Link/CardPressed` 4,86; `Link/Bg` 6,59; `Ink/Primary` 4,92; `Ink/PrimaryPressed` 6,42; `Ink/SwitchOn` 3,44; `SwitchOn/Card` 4,95; `Ink/SwitchOff` 5,23; `SwitchOff/Card` 3,25; `SwitchOff/Bg` 4,02; `Error/Card` 4,99; `Placeholder/FieldFill` 6,30; `Secondary/FieldFill` 4,27 untuk outline; `Focus/Card` 17,01.
 - [ ] `Card/Bg` 1,23 dan `Separator/Card` 1,14 dicatat sebagai dekoratif, bukan batas kontrol.
 - [ ] Diperiksa manual di HP: TalkBack, keyboard/IME, font 200%, animasi sistem 0, dan layar pendek untuk rel.

@@ -1,5 +1,8 @@
 package id.xypi.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -31,10 +34,13 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -45,20 +51,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import id.xypi.ui.theme.Card
 import id.xypi.ui.theme.CardPressed
 import id.xypi.ui.theme.Error
@@ -98,6 +109,68 @@ fun CardDivider(modifier: Modifier = Modifier) {
             .padding(start = Sizes.pageMargin),
         thickness = Sizes.stroke,
         color = Separator,
+    )
+}
+
+// Bentuk baris agar sekumpulan baris lazy terbaca sebagai satu kartu tanpa kartu bersarang.
+fun groupedRowShape(index: Int, count: Int): Shape = when {
+    count <= 1 -> XypiShapes.card
+    index == 0 -> XypiShapes.cardTop
+    index == count - 1 -> XypiShapes.cardBottom
+    else -> XypiShapes.flat
+}
+
+@Composable
+fun XypiDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        shape = XypiShapes.field,
+        containerColor = FieldFill,
+        tonalElevation = 0.dp,
+        shadowElevation = MenuDefaults.ShadowElevation,
+        border = BorderStroke(Sizes.stroke, SwitchOff),
+        content = content,
+    )
+}
+
+@Composable
+fun ChoiceDropdownMenuItem(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        },
+        trailingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = Link,
+                    modifier = Modifier.size(Sizes.icon),
+                )
+            }
+        } else {
+            null
+        },
+        onClick = onClick,
+        modifier = modifier
+            .defaultMinSize(minHeight = Sizes.touch)
+            .semantics { this.selected = selected },
     )
 }
 
@@ -155,13 +228,32 @@ fun ValueRow(
     enabled: Boolean = true,
     showChevron: Boolean = true,
     labelMaxLines: Int = 2,
+    expanded: Boolean? = null,
+    dropdownMenu: (@Composable () -> Unit)? = null,
     shape: Shape = RectangleShape,
     containerColor: Color = Color.Transparent,
     showDivider: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val chevronRotation by animateFloatAsState(
+        targetValue = when (expanded) {
+            true -> -90f
+            false -> 90f
+            null -> 0f
+        },
+        animationSpec = tween(120),
+        label = "rowChevronRotation",
+    )
     val clickModifier = Modifier
-        .semantics(mergeDescendants = true) {}
+        .semantics(mergeDescendants = true) {
+            if (expanded != null && enabled) {
+                if (expanded) {
+                    collapse { onClick(); true }
+                } else {
+                    expand { onClick(); true }
+                }
+            }
+        }
         .clickable(
             interactionSource = interactionSource,
             indication = LocalIndication.current,
@@ -187,21 +279,49 @@ fun ValueRow(
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(Space.xs))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge,
-            color = Secondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (showChevron) {
-            Spacer(Modifier.width(Space.xs))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = Secondary,
-                modifier = Modifier.size(Sizes.icon),
+        if (dropdownMenu != null) {
+            Box {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = value,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (showChevron) {
+                        Spacer(Modifier.width(Space.xs))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = Secondary,
+                            modifier = Modifier
+                                .size(Sizes.icon)
+                                .rotate(chevronRotation),
+                        )
+                    }
+                }
+                dropdownMenu()
+            }
+        } else {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyLarge,
+                color = Secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            if (showChevron) {
+                Spacer(Modifier.width(Space.xs))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = Secondary,
+                    modifier = Modifier
+                        .size(Sizes.icon)
+                        .rotate(chevronRotation),
+                )
+            }
         }
     }
 }
@@ -414,6 +534,7 @@ fun SheetActionRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     emphasized: Boolean = true,
+    destructive: Boolean = false,
     shape: Shape = RectangleShape,
     containerColor: Color = Color.Transparent,
     showDivider: Boolean = false,
@@ -441,7 +562,11 @@ fun SheetActionRow(
             text = label,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (enabled) Link else Secondary,
+            color = when {
+                !enabled -> Secondary
+                destructive -> Error
+                else -> Link
+            },
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -634,7 +759,12 @@ private fun GroupedPreviewContent() {
             SectionHeader("Tampilan")
             Spacer(Modifier.height(Space.xs))
             GroupedCard {
-                ValueRow(label = "Posisi rel huruf", value = "Kanan", onClick = {})
+                ValueRow(
+                    label = "Posisi rel huruf",
+                    value = "Kanan",
+                    onClick = {},
+                    expanded = false,
+                )
                 CardDivider()
                 SwitchRow(
                     label = "Kolom pencarian",
@@ -718,7 +848,51 @@ private fun GroupedPreviewContent() {
                 SheetActionRow(label = "Tidak jadi", onClick = {}, emphasized = true)
                 CardDivider()
                 SheetActionRow(label = "Buka", onClick = {}, emphasized = false, enabled = false)
+                CardDivider()
+                SheetActionRow(label = "Sembunyikan", onClick = {}, emphasized = false, destructive = true)
             }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceDropdownPreviewContent() {
+    XypiTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(FieldFill)
+                .padding(vertical = Space.xs),
+        ) {
+            ChoiceDropdownMenuItem(text = "1 jam terakhir", selected = true, onClick = {})
+            ChoiceDropdownMenuItem(text = "Kemarin", selected = false, onClick = {})
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 390)
+@Composable
+private fun ChoiceDropdownPreviewDark() {
+    ChoiceDropdownPreviewContent()
+}
+
+@Preview(showBackground = true, widthDp = 390, fontScale = 2f)
+@Composable
+private fun ChoiceDropdownPreviewLargeFont() {
+    ChoiceDropdownPreviewContent()
+}
+
+@Preview(showBackground = true, widthDp = 240, heightDp = 200)
+@Composable
+private fun XypiDropdownMenuPreview() {
+    XypiTheme {
+        XypiDropdownMenu(
+            expanded = true,
+            onDismissRequest = {},
+            modifier = Modifier.width(220.dp),
+        ) {
+            ChoiceDropdownMenuItem(text = "1 jam terakhir", selected = true, onClick = {})
+            ChoiceDropdownMenuItem(text = "Kemarin", selected = false, onClick = {})
         }
     }
 }

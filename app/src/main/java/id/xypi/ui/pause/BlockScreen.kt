@@ -10,7 +10,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import id.xypi.R
 import id.xypi.ui.components.SheetActionRow
-import id.xypi.ui.components.XypiDialog
+import id.xypi.ui.components.XypiAlertCard
 import id.xypi.ui.theme.XypiTheme
 
 @Composable
@@ -20,35 +20,35 @@ fun BlockScreen(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    XypiDialog(
-        onDismissRequest = onExit,
-        title = stringResource(R.string.limit_overlay_body, appLabel),
-        modifier = modifier,
-        content = {
-            Text(
-                text = stringResource(R.string.session_expired_body),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        actions = {
-            SheetActionRow(
-                label = stringResource(R.string.session_exit),
-                onClick = onExit,
-                showDivider = true,
-            )
-            SheetActionRow(
-                label = stringResource(R.string.session_extend),
-                onClick = onExtend,
-                emphasized = false,
-            )
-        },
-    )
+    ModalScrim(onDismiss = onExit) {
+        XypiAlertCard(
+            title = stringResource(R.string.limit_overlay_body, appLabel),
+            modifier = modifier,
+            content = {
+                Text(
+                    text = stringResource(R.string.session_expired_body),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            actions = {
+                SheetActionRow(
+                    label = stringResource(R.string.session_exit),
+                    onClick = onExit,
+                    showDivider = true,
+                )
+                SheetActionRow(
+                    label = stringResource(R.string.session_extend),
+                    onClick = onExtend,
+                    emphasized = false,
+                )
+            },
+        )
+    }
 }
 
-// Catatan: Dialog tidak ter-render di preview statis; preview ini hanya menjaga kontrak kompilasi.
 @Preview(showBackground = true, widthDp = 390, heightDp = 640)
 @Composable
 private fun BlockScreenPreviewDark() {

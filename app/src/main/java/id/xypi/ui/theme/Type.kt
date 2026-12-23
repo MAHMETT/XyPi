@@ -16,7 +16,6 @@ internal val Atkinson = FontFamily(
 )
 
 internal val XypiTypography = Typography(
-    // clock
     displayLarge = TextStyle(
         fontFamily = Atkinson,
         fontWeight = FontWeight.Light,
@@ -48,7 +47,6 @@ internal val XypiTypography = Typography(
         fontSize = 28.sp,
         lineHeight = 36.sp,
     ),
-    // judul modal/sheet
     headlineSmall = TextStyle(
         fontFamily = Atkinson,
         fontWeight = FontWeight.SemiBold,
@@ -63,7 +61,7 @@ internal val XypiTypography = Typography(
     ),
     titleMedium = TextStyle(
         fontFamily = Atkinson,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 24.sp,
     ),
@@ -79,7 +77,6 @@ internal val XypiTypography = Typography(
         fontSize = 16.sp,
         lineHeight = 24.sp,
     ),
-    // meta
     bodyMedium = TextStyle(
         fontFamily = Atkinson,
         fontWeight = FontWeight.Normal,
@@ -98,14 +95,12 @@ internal val XypiTypography = Typography(
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
-    // rail kompak
     labelMedium = TextStyle(
         fontFamily = Atkinson,
         fontWeight = FontWeight.SemiBold,
         fontSize = 10.sp,
         lineHeight = 14.sp,
     ),
-    // rail
     labelSmall = TextStyle(
         fontFamily = Atkinson,
         fontWeight = FontWeight.SemiBold,

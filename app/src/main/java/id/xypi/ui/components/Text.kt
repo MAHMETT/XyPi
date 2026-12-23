@@ -17,16 +17,6 @@ import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
 
 @Composable
-fun PageTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.headlineLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = modifier,
-    )
-}
-
-@Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text.uppercase(),
@@ -60,7 +50,7 @@ private fun TextPreviewContent() {
                 .background(MaterialTheme.colorScheme.background)
                 .padding(Sizes.pageMargin),
         ) {
-            PageTitle("Pengaturan")
+            PageHeader(title = "Pengaturan")
             Spacer(Modifier.height(Space.sm))
             SectionHeader("Tampilan")
             Spacer(Modifier.height(Space.xs))

@@ -47,11 +47,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +70,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.xypi.R
@@ -81,6 +84,7 @@ import id.xypi.ui.components.SearchField
 import id.xypi.ui.components.SectionHeader
 import id.xypi.ui.components.StateMessage
 import id.xypi.ui.components.XypiScaffold
+import id.xypi.ui.components.groupedRowShape
 import id.xypi.ui.components.rememberHiddenGate
 import id.xypi.ui.theme.Card
 import id.xypi.ui.theme.CardPressed
@@ -178,12 +182,8 @@ fun AppDrawerScreen(
             }
         }
     }
-    var query by remember { mutableStateOf("") }
+    val queryState = rememberSaveable { mutableStateOf("") }
     var appliedQuery by remember { mutableStateOf("") }
-    LaunchedEffect(query) {
-        delay(120)
-        appliedQuery = query
-    }
     val effectiveQuery = if (showSearchBar) appliedQuery else ""
     val searching = effectiveQuery.isNotBlank()
     val searchResults = remember(sorted, customLabels, effectiveQuery) {
@@ -228,8 +228,8 @@ fun AppDrawerScreen(
     ) {
         if (showSearchBar) {
             DrawerSearchBar(
-                query = query,
-                onQueryChange = { query = it },
+                queryState = queryState,
+                onDebouncedQueryChange = { appliedQuery = it },
             )
         }
         Box(
@@ -258,7 +258,11 @@ fun AppDrawerScreen(
                     apps.isEmpty() -> {
                         StateMessage(
                             text = stringResource(R.string.drawer_empty),
-                            modifier = Modifier.padding(Sizes.pageMargin),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .fillMaxWidth()
+                                .padding(Sizes.pageMargin),
                         )
                     }
 
@@ -289,7 +293,7 @@ fun AppDrawerScreen(
                                         entry = entry,
                                         customLabels = customLabels,
                                         longPressMenuLabel = longPressMenuLabel,
-                                        shape = drawerRowShape(index, searchResults.size),
+                                        shape = groupedRowShape(index, searchResults.size),
                                         showDivider = index != searchResults.lastIndex,
                                         onClick = { onAppClick(entry) },
                                         onLongClick = { onAppLongPress(entry) },
@@ -337,7 +341,7 @@ fun AppDrawerScreen(
                                         entry = entry,
                                         customLabels = customLabels,
                                         longPressMenuLabel = longPressMenuLabel,
-                                        shape = drawerRowShape(index, section.entries.size),
+                                        shape = groupedRowShape(index, section.entries.size),
                                         showDivider = index != section.entries.lastIndex,
                                         onClick = { onAppClick(entry) },
                                         onLongClick = { onAppLongPress(entry) },
@@ -456,17 +460,10 @@ private fun DrawerAppRow(
     }
 }
 
-private fun drawerRowShape(index: Int, count: Int): Shape = when {
-    count <= 1 -> XypiShapes.card
-    index == 0 -> XypiShapes.cardTop
-    index == count - 1 -> XypiShapes.cardBottom
-    else -> XypiShapes.flat
-}
-
 @Composable
 private fun DrawerSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    queryState: MutableState<String>,
+    onDebouncedQueryChange: (String) -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -475,6 +472,10 @@ private fun DrawerSearchBar(
     var focused by remember { mutableStateOf(false) }
     var wasImeVisible by remember { mutableStateOf(false) }
 
+    LaunchedEffect(queryState.value) {
+        delay(120)
+        onDebouncedQueryChange(queryState.value)
+    }
     BackHandler(enabled = focused) { focusManager.clearFocus() }
     // Tutup keyboard lewat back tidak selalu sampai ke BackHandler, jadi blur saat IME menghilang.
     LaunchedEffect(imeVisible, focused) {
@@ -482,8 +483,8 @@ private fun DrawerSearchBar(
         wasImeVisible = imeVisible
     }
     SearchField(
-        value = query,
-        onValueChange = onQueryChange,
+        value = queryState.value,
+        onValueChange = { queryState.value = it },
         placeholder = stringResource(R.string.drawer_search_hint),
         clearContentDescription = stringResource(R.string.drawer_search_clear),
         modifier = Modifier.padding(
@@ -496,7 +497,7 @@ private fun DrawerSearchBar(
             .focusRequester(focusRequester)
             .onFocusChanged { focused = it.isFocused },
         onClear = {
-            onQueryChange("")
+            queryState.value = ""
             focusRequester.requestFocus()
         },
     )
@@ -795,13 +796,17 @@ private fun DrawerPillPreviewExpandedExtraLarge() {
 
 @Composable
 private fun DrawerSearchBarPreviewContent(query: String) {
+    val queryState = remember { mutableStateOf(query) }
     XypiTheme {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            DrawerSearchBar(query = query, onQueryChange = {})
+            DrawerSearchBar(
+                queryState = queryState,
+                onDebouncedQueryChange = {},
+            )
         }
     }
 }

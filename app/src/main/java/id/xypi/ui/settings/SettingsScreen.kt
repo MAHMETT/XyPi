@@ -20,10 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import id.xypi.R
@@ -31,26 +31,27 @@ import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.FontSizeOption
-import id.xypi.ui.components.BackHeader
 import id.xypi.ui.components.CheckRow
+import id.xypi.ui.components.ChoiceDropdownMenuItem
 import id.xypi.ui.components.GroupedCard
 import id.xypi.ui.components.HiddenNoLockDialog
-import id.xypi.ui.components.PageTitle
+import id.xypi.ui.components.PageHeader
 import id.xypi.ui.components.SectionFooter
 import id.xypi.ui.components.SectionHeader
 import id.xypi.ui.components.StateMessage
 import id.xypi.ui.components.SwitchRow
 import id.xypi.ui.components.ValueRow
+import id.xypi.ui.components.XypiDropdownMenu
 import id.xypi.ui.components.XypiScaffold
+import id.xypi.ui.components.groupedRowShape
 import id.xypi.ui.components.rememberHiddenGate
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiFontScaleProvider
-import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
 
-private enum class SettingsPage { Menu, Permissions, Limits, Rail, FontSize, Hidden }
+private enum class SettingsPage { Menu, Permissions, Limits, FontSize, Hidden }
 
 @Composable
 fun SettingsScreen(
@@ -160,12 +161,10 @@ private fun SettingsContent(
             // Daftar panjang: satu LazyColumn (header ikut item pertama) agar hanya baris terlihat yang disusun.
             XypiScaffold(modifier = modifier, scrollable = false) {
                 val title = stringResource(pageTitleRes(page))
-                val backLabel = stringResource(R.string.settings_title)
                 val onSubpageBack: () -> Unit = { onPageChange(SettingsPage.Menu) }
                 if (page == SettingsPage.Limits) {
                     LimitsPage(
                         title = title,
-                        backLabel = backLabel,
                         onBack = onSubpageBack,
                         helperText = stringResource(R.string.settings_limits_intro),
                         loadState = loadState,
@@ -179,7 +178,6 @@ private fun SettingsContent(
                 } else {
                     HiddenPage(
                         title = title,
-                        backLabel = backLabel,
                         onBack = onSubpageBack,
                         helperText = stringResource(R.string.settings_hidden_intro),
                         loadState = loadState,
@@ -194,11 +192,6 @@ private fun SettingsContent(
             }
         } else {
             XypiScaffold(modifier = modifier) {
-                val backLabel = if (page == SettingsPage.Menu) {
-                    stringResource(R.string.onboarding_back)
-                } else {
-                    stringResource(R.string.settings_title)
-                }
                 val helperText = if (page == SettingsPage.FontSize) {
                     stringResource(R.string.settings_font_size_body)
                 } else {
@@ -206,7 +199,6 @@ private fun SettingsContent(
                 }
                 SettingsHeader(
                     title = stringResource(pageTitleRes(page)),
-                    backLabel = backLabel,
                     onBack = {
                         if (page == SettingsPage.Menu) {
                             onBack()
@@ -230,6 +222,7 @@ private fun SettingsContent(
                         onPageChange = onPageChange,
                         onHiddenClick = triggerHiddenGate,
                         onToggleSearchBar = onToggleSearchBar,
+                        onRailSideChange = onRailSideChange,
                     )
 
                     SettingsPage.Permissions -> PermissionsPage(
@@ -244,11 +237,6 @@ private fun SettingsContent(
                     )
 
                     SettingsPage.Limits -> Unit
-
-                    SettingsPage.Rail -> RailPage(
-                        railSide = railSide,
-                        onRailSideChange = onRailSideChange,
-                    )
 
                     SettingsPage.FontSize -> FontSizePage(
                         fontSize = fontSize,
@@ -269,7 +257,6 @@ private fun pageTitleRes(page: SettingsPage): Int = when (page) {
     SettingsPage.Menu -> R.string.settings_title
     SettingsPage.Permissions -> R.string.settings_permissions_title
     SettingsPage.Limits -> R.string.settings_limits_title
-    SettingsPage.Rail -> R.string.settings_rail_title
     SettingsPage.FontSize -> R.string.settings_menu_font_size
     SettingsPage.Hidden -> R.string.settings_hidden_title
 }
@@ -277,14 +264,11 @@ private fun pageTitleRes(page: SettingsPage): Int = when (page) {
 @Composable
 private fun SettingsHeader(
     title: String,
-    backLabel: String,
     onBack: () -> Unit,
     supportingText: String? = null,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        BackHeader(onBack = onBack, label = backLabel)
-        Spacer(Modifier.height(Space.xs))
-        PageTitle(text = title)
+        PageHeader(title = title, onBack = onBack)
         if (supportingText != null) {
             Spacer(Modifier.height(Space.xs))
             SectionFooter(text = supportingText)
@@ -306,7 +290,9 @@ private fun MenuPage(
     onPageChange: (SettingsPage) -> Unit,
     onHiddenClick: () -> Unit,
     onToggleSearchBar: () -> Unit,
+    onRailSideChange: (AlphabetRailSide) -> Unit,
 ) {
+    var railExpanded by remember { mutableStateOf(false) }
     val activePermissions = listOf(usageGranted, overlayGranted, notificationsGranted).count { it }
     SectionHeader(text = stringResource(R.string.settings_section_general))
     Spacer(Modifier.height(Space.xs))
@@ -351,8 +337,32 @@ private fun MenuPage(
                     R.string.settings_rail_left
                 },
             ),
-            onClick = { onPageChange(SettingsPage.Rail) },
+            onClick = { railExpanded = !railExpanded },
+            expanded = railExpanded,
             showDivider = true,
+            dropdownMenu = {
+                XypiDropdownMenu(
+                    expanded = railExpanded,
+                    onDismissRequest = { railExpanded = false },
+                ) {
+                    ChoiceDropdownMenuItem(
+                        text = stringResource(R.string.settings_rail_right),
+                        selected = railSide == AlphabetRailSide.Right,
+                        onClick = {
+                            railExpanded = false
+                            onRailSideChange(AlphabetRailSide.Right)
+                        },
+                    )
+                    ChoiceDropdownMenuItem(
+                        text = stringResource(R.string.settings_rail_left),
+                        selected = railSide == AlphabetRailSide.Left,
+                        onClick = {
+                            railExpanded = false
+                            onRailSideChange(AlphabetRailSide.Left)
+                        },
+                    )
+                }
+            },
         )
         ValueRow(
             label = stringResource(R.string.settings_menu_font_size),
@@ -417,17 +427,9 @@ private fun PermissionsPage(
     SectionFooter(text = stringResource(R.string.t1_overlay_rationale))
 }
 
-private fun listRowShape(index: Int, count: Int): Shape = when {
-    count <= 1 -> XypiShapes.card
-    index == 0 -> XypiShapes.cardTop
-    index == count - 1 -> XypiShapes.cardBottom
-    else -> XypiShapes.flat
-}
-
 @Composable
 private fun LimitsPage(
     title: String,
-    backLabel: String,
     onBack: () -> Unit,
     helperText: String,
     loadState: AppLoadState,
@@ -442,7 +444,6 @@ private fun LimitsPage(
         item(contentType = "header") {
             SettingsHeader(
                 title = title,
-                backLabel = backLabel,
                 onBack = onBack,
                 supportingText = helperText,
             )
@@ -474,7 +475,7 @@ private fun LimitsPage(
                         val active = entry.identityKey() in disturbingKeys
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = listRowShape(index, apps.size),
+                            shape = groupedRowShape(index, apps.size),
                             color = MaterialTheme.colorScheme.surface,
                         ) {
                             SwitchRow(
@@ -492,29 +493,6 @@ private fun LimitsPage(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun RailPage(
-    railSide: AlphabetRailSide,
-    onRailSideChange: (AlphabetRailSide) -> Unit,
-) {
-    val rightSelected = railSide == AlphabetRailSide.Right
-    GroupedCard(modifier = Modifier.selectableGroup()) {
-        CheckRow(
-            label = stringResource(R.string.settings_rail_right),
-            selected = rightSelected,
-            onClick = { onRailSideChange(AlphabetRailSide.Right) },
-            role = Role.RadioButton,
-            showDivider = true,
-        )
-        CheckRow(
-            label = stringResource(R.string.settings_rail_left),
-            selected = !rightSelected,
-            onClick = { onRailSideChange(AlphabetRailSide.Left) },
-            role = Role.RadioButton,
-        )
     }
 }
 
@@ -575,7 +553,6 @@ private fun FontSizePage(
 @Composable
 private fun HiddenPage(
     title: String,
-    backLabel: String,
     onBack: () -> Unit,
     helperText: String,
     loadState: AppLoadState,
@@ -590,7 +567,6 @@ private fun HiddenPage(
         item(contentType = "header") {
             SettingsHeader(
                 title = title,
-                backLabel = backLabel,
                 onBack = onBack,
                 supportingText = helperText,
             )
@@ -611,11 +587,11 @@ private fun HiddenPage(
             is AppLoadState.Loaded -> {
                 if (allApps.isEmpty()) {
                     item(contentType = "message") {
-                        Column {
-                            StateMessage(text = stringResource(R.string.settings_hidden_empty))
-                            Spacer(Modifier.height(Space.xs))
-                            SectionFooter(text = stringResource(R.string.hidden_empty_hint))
-                        }
+                        StateMessage(
+                            text = stringResource(R.string.drawer_empty),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = Sizes.pageMargin),
+                        )
                     }
                 } else {
                     itemsIndexed(
@@ -626,7 +602,7 @@ private fun HiddenPage(
                         val hidden = entry.identityKey() in hiddenKeys
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = listRowShape(index, allApps.size),
+                            shape = groupedRowShape(index, allApps.size),
                             color = MaterialTheme.colorScheme.surface,
                         ) {
                             SwitchRow(
@@ -775,18 +751,6 @@ private fun SettingsPreviewLimitsFailed() {
         fontSize = FontSizeOption.Normal,
         loadState = AppLoadState.Failed,
     )
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SettingsPreviewRailDark() {
-    SettingsPreview(page = SettingsPage.Rail, fontSize = FontSizeOption.Normal)
-}
-
-@Preview(showBackground = true, fontScale = 2f)
-@Composable
-private fun SettingsPreviewRailLargeFont() {
-    SettingsPreview(page = SettingsPage.Rail, fontSize = FontSizeOption.Normal)
 }
 
 @Preview(showBackground = true)

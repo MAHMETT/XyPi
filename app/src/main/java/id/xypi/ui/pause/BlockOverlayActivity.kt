@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -56,7 +55,6 @@ class BlockOverlayActivity : ComponentActivity() {
                     }
                     finish()
                 }
-                BackHandler { leaveOverlay() }
                 Box(Modifier.fillMaxSize()) {
                     BlockScreen(
                         appLabel = appLabel,

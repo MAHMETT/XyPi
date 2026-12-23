@@ -84,14 +84,15 @@ class SessionRepository(context: Context) {
         .stateIn(scope, SharingStarted.Eagerly, SessionSnapshot())
 
     suspend fun grantMinutes(packageName: String, minutes: Int) {
-        // Sesi yang masih tersisa tidak ditimpa; mencegah dua modal Pause bertumpuk saling menghapus.
-        val trustRunningSegment = LimitService.isTracking
+        // A stored session only blocks a new grant while the service actively tracks it and
+        // elapsed time remains; stale untracked sessions must not lock the picker forever.
+        val tracking = LimitService.isTracking
         appContext.sessionDataStore.edit { prefs ->
             val nowElapsedMs = SystemClock.elapsedRealtime()
             val current = decodeStates(prefs, System.currentTimeMillis())
             val previous = current[packageName]
-            if (previous != null &&
-                SessionLogic.remainingMs(previous, nowElapsedMs, trustRunningSegment) > 0L
+            if (tracking && previous != null &&
+                SessionLogic.remainingMs(previous, nowElapsedMs, trustRunningSegment = true) > 0L
             ) {
                 return@edit
             }

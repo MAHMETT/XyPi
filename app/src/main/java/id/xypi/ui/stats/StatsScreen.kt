@@ -6,19 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,8 +29,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,17 +39,17 @@ import id.xypi.data.DayTotal
 import id.xypi.data.UsageRange
 import id.xypi.data.UsageStatsLogic
 import id.xypi.data.UsageStatsSummary
-import id.xypi.ui.components.BackHeader
 import id.xypi.ui.components.CardDivider
+import id.xypi.ui.components.ChoiceDropdownMenuItem
 import id.xypi.ui.components.GroupedCard
 import id.xypi.ui.components.NoteText
-import id.xypi.ui.components.PageTitle
+import id.xypi.ui.components.PageHeader
 import id.xypi.ui.components.SectionFooter
 import id.xypi.ui.components.SectionHeader
 import id.xypi.ui.components.StateMessage
 import id.xypi.ui.components.ValueRow
+import id.xypi.ui.components.XypiDropdownMenu
 import id.xypi.ui.components.XypiScaffold
-import id.xypi.ui.theme.Link
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
@@ -94,12 +85,10 @@ fun StatsScreen(
     modifier: Modifier = Modifier,
 ) {
     XypiScaffold(modifier = modifier) {
-        BackHeader(
+        PageHeader(
+            title = stringResource(R.string.stats_title),
             onBack = onBack,
-            label = stringResource(R.string.onboarding_back),
         )
-        Spacer(Modifier.height(Space.xs))
-        PageTitle(text = stringResource(R.string.stats_title))
         Spacer(Modifier.height(Space.md))
 
         when {
@@ -289,64 +278,44 @@ private fun StatsSummaryCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val onBackground = MaterialTheme.colorScheme.onBackground
-    Box {
-        GroupedCard {
-            ValueRow(
-                label = stringResource(R.string.stats_range_label),
-                value = stringResource(rangeLabelRes(range)),
-                onClick = { expanded = true },
-                showDivider = true,
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(Sizes.pageMargin),
-            ) {
-                SectionFooter(text = stringResource(R.string.stats_total_label))
-                Spacer(Modifier.height(Space.xs))
-                Text(
-                    text = UsageStatsLogic.formatDuration(totalSeconds),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = onBackground,
-                )
-            }
-        }
-        DropdownMenu(
+    GroupedCard {
+        ValueRow(
+            label = stringResource(R.string.stats_range_label),
+            value = stringResource(rangeLabelRes(range)),
+            onClick = { expanded = !expanded },
             expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            UsageRange.entries.forEach { option ->
-                val optionSelected = option == range
-                DropdownMenuItem(
-                    text = {
-                        Text(
+            showDivider = true,
+            dropdownMenu = {
+                XypiDropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                ) {
+                    UsageRange.entries.forEach { option ->
+                        ChoiceDropdownMenuItem(
                             text = stringResource(rangeLabelRes(option)),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = onBackground,
+                            selected = option == range,
+                            onClick = {
+                                expanded = false
+                                onRangeSelected(option)
+                            },
                         )
-                    },
-                    trailingIcon = if (optionSelected) {
-                        {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = Link,
-                                modifier = Modifier.size(Sizes.icon),
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                    onClick = {
-                        expanded = false
-                        onRangeSelected(option)
-                    },
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = Sizes.touch)
-                        .semantics { selected = optionSelected },
-                )
-            }
+                    }
+                }
+            },
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Sizes.pageMargin),
+        ) {
+            SectionFooter(text = stringResource(R.string.stats_total_label))
+            Spacer(Modifier.height(Space.xs))
+            Text(
+                text = UsageStatsLogic.formatDuration(totalSeconds),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = onBackground,
+            )
         }
     }
 }
@@ -432,12 +401,11 @@ private fun DisturbingGauge(
     val clamped = percent.coerceIn(0, 100)
     val onBackground = MaterialTheme.colorScheme.onBackground
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
-        modifier = modifier
-            .width(180.dp)
-            .height(100.dp),
+    Column(
+        modifier = modifier.width(180.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
+        Canvas(Modifier.fillMaxWidth().height(100.dp).clearAndSetSemantics { }) {
             val strokeWidth = 14.dp.toPx()
             val inset = strokeWidth / 2f
             val arcSize = Size(size.width - strokeWidth, size.width - strokeWidth)
@@ -462,19 +430,12 @@ private fun DisturbingGauge(
                 )
             }
         }
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = "$clamped%",
-                style = MaterialTheme.typography.headlineSmall,
-                color = onBackground,
-            )
-            NoteText(text = stringResource(R.string.stats_disturbing_label))
-        }
+        Text(
+            text = "$clamped%",
+            style = MaterialTheme.typography.headlineSmall,
+            color = onBackground,
+        )
+        NoteText(text = stringResource(R.string.stats_disturbing_label))
     }
 }
 

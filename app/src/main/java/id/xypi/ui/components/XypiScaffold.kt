@@ -25,7 +25,7 @@ import id.xypi.ui.theme.XypiTheme
 fun XypiScaffold(
     modifier: Modifier = Modifier,
     horizontalMargin: Dp = Sizes.pageMargin,
-    topMargin: Dp = Space.lg,
+    topMargin: Dp = Space.xs,
     bottomMargin: Dp = Space.lg,
     scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
@@ -55,7 +55,7 @@ fun XypiScaffold(
 private fun XypiScaffoldPreviewContent() {
     XypiTheme {
         XypiScaffold {
-            PageTitle("Pengaturan")
+            PageHeader(title = "Pengaturan")
             Spacer(Modifier.height(Space.sm))
             NoteText("Contoh isi halaman di dalam scaffold.")
         }

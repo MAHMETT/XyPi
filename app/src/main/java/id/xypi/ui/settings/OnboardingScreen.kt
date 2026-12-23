@@ -30,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -42,11 +41,10 @@ import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.UserAppSettingsLogic
-import id.xypi.ui.components.BackHeader
 import id.xypi.ui.components.CheckRow
 import id.xypi.ui.components.GroupedCard
 import id.xypi.ui.components.NoteText
-import id.xypi.ui.components.PageTitle
+import id.xypi.ui.components.PageHeader
 import id.xypi.ui.components.PrimaryAction
 import id.xypi.ui.components.SectionFooter
 import id.xypi.ui.components.SectionHeader
@@ -54,13 +52,13 @@ import id.xypi.ui.components.StateMessage
 import id.xypi.ui.components.TextAction
 import id.xypi.ui.components.ValueRow
 import id.xypi.ui.components.XypiScaffold
+import id.xypi.ui.components.groupedRowShape
 import id.xypi.ui.theme.Error
 import id.xypi.ui.theme.Ink
 import id.xypi.ui.theme.Link
 import id.xypi.ui.theme.Separator
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
-import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
 
 private const val LAST_STEP = 3
@@ -157,20 +155,23 @@ internal fun OnboardingContent(
     favoritesLimitReached: Boolean = false,
 ) {
     val sortedApps = remember(apps) { AppListLogic.sortedApps(apps) }
+    val stepTitleRes = when (step) {
+        0 -> R.string.onboarding_default_title
+        1 -> R.string.onboarding_favorites_title
+        2 -> R.string.onboarding_disturbing_title
+        else -> R.string.onboarding_limits_title
+    }
 
     XypiScaffold(
         modifier = modifier,
-        topMargin = Space.lg,
         bottomMargin = Space.sm,
         scrollable = false,
     ) {
-        if (step > 0) {
-            BackHeader(
-                onBack = onBack,
-                label = stringResource(R.string.onboarding_back),
-            )
-            Spacer(Modifier.height(Space.xs))
-        }
+        PageHeader(
+            title = stringResource(stepTitleRes),
+            onBack = if (step > 0) onBack else null,
+        )
+        Spacer(Modifier.height(Space.xs))
         OnboardingProgress(step = step)
         Spacer(Modifier.height(Space.md))
         when (step) {
@@ -179,7 +180,6 @@ internal fun OnboardingContent(
                 modifier = Modifier.weight(1f),
             )
             1 -> AppToggleStep(
-                title = stringResource(R.string.onboarding_favorites_title),
                 body = stringResource(R.string.onboarding_favorites_body),
                 counterText = stringResource(R.string.onboarding_favorites_count, favoriteKeys.size),
                 alertText = if (favoritesLimitReached) {
@@ -196,7 +196,6 @@ internal fun OnboardingContent(
                 modifier = Modifier.weight(1f),
             )
             2 -> AppToggleStep(
-                title = stringResource(R.string.onboarding_disturbing_title),
                 body = stringResource(R.string.onboarding_disturbing_body),
                 counterText = stringResource(
                     R.string.onboarding_selected_count,
@@ -287,11 +286,8 @@ private fun OnboardingProgress(step: Int) {
 
 @Composable
 private fun StepIntro(
-    title: String,
     body: String,
 ) {
-    PageTitle(text = title)
-    Spacer(Modifier.height(Space.sm))
     Text(
         text = body,
         style = MaterialTheme.typography.bodyLarge,
@@ -310,7 +306,6 @@ private fun DefaultStep(
             .verticalScroll(rememberScrollState()),
     ) {
         StepIntro(
-            title = stringResource(R.string.onboarding_default_title),
             body = stringResource(R.string.onboarding_default_body),
         )
         Spacer(Modifier.height(Space.md))
@@ -343,16 +338,8 @@ private fun DefaultStep(
     }
 }
 
-private fun onboardingRowShape(index: Int, count: Int): Shape = when {
-    count <= 1 -> XypiShapes.card
-    index == 0 -> XypiShapes.cardTop
-    index == count - 1 -> XypiShapes.cardBottom
-    else -> XypiShapes.flat
-}
-
 @Composable
 private fun AppToggleStep(
-    title: String,
     body: String,
     counterText: String,
     apps: List<AppEntry>,
@@ -365,7 +352,7 @@ private fun AppToggleStep(
     alertText: String? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        StepIntro(title = title, body = body)
+        StepIntro(body = body)
         Spacer(Modifier.height(Space.sm))
         LazyColumn(
             modifier = Modifier
@@ -405,7 +392,7 @@ private fun AppToggleStep(
                             val active = entry.identityKey() in selectedKeys
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = onboardingRowShape(index, apps.size),
+                                shape = groupedRowShape(index, apps.size),
                                 color = MaterialTheme.colorScheme.surface,
                             ) {
                                 CheckRow(
@@ -463,7 +450,6 @@ private fun LimitsStep(
             .verticalScroll(rememberScrollState()),
     ) {
         StepIntro(
-            title = stringResource(R.string.onboarding_limits_title),
             body = stringResource(R.string.onboarding_limits_body),
         )
         Spacer(Modifier.height(Space.md))

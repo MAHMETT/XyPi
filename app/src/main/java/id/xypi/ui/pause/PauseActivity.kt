@@ -21,6 +21,7 @@ import id.xypi.data.AppEntry
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.data.SessionRepository
+import id.xypi.limit.LimitService
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
@@ -73,6 +74,9 @@ class PauseActivity : ComponentActivity() {
                         onChoose = { minutes ->
                             lifecycleScope.launch {
                                 sessionRepository.grantMinutes(packageName, minutes)
+                                if (!LimitService.isRunning) {
+                                    LimitService.start(context)
+                                }
                                 if (openTarget) {
                                     appRepository.launchAppAndWait(targetEntry)
                                 }

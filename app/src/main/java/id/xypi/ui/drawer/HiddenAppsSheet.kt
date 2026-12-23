@@ -1,5 +1,6 @@
 package id.xypi.ui.drawer
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -24,7 +26,6 @@ import id.xypi.data.AppEntry
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.ui.components.ActionRow
-import id.xypi.ui.components.SectionFooter
 import id.xypi.ui.components.StateMessage
 import id.xypi.ui.theme.Card
 import id.xypi.ui.theme.Ink
@@ -87,15 +88,18 @@ fun HiddenAppsSheet(
                 )
 
                 is AppLoadState.Loaded -> if (hiddenApps.isEmpty()) {
-                    SectionFooter(
-                        text = stringResource(R.string.settings_hidden_empty),
-                        modifier = Modifier.padding(horizontal = Sizes.pageMargin),
-                    )
-                    Spacer(Modifier.height(Space.xs))
-                    SectionFooter(
-                        text = stringResource(R.string.hidden_empty_hint),
-                        modifier = Modifier.padding(horizontal = Sizes.pageMargin),
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        StateMessage(
+                            text = stringResource(R.string.settings_hidden_empty),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Sizes.pageMargin, vertical = Space.md),
+                        )
+                    }
                 } else {
                     hiddenApps.forEachIndexed { index, entry ->
                         ActionRow(

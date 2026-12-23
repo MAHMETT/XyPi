@@ -28,7 +28,6 @@ import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.SessionLogic
 import id.xypi.data.SessionRepository
 import id.xypi.data.SessionSnapshot
-import id.xypi.data.SessionState
 import id.xypi.data.UserAppSettings
 import id.xypi.ui.pause.BlockOverlayActivity
 import id.xypi.ui.pause.PauseActivity
@@ -153,6 +152,7 @@ class LimitService : Service() {
             var screenOff = false
             var lastForeground: String? = null
             var shownSessionForPackage: String? = null
+            var lastModalAttemptElapsedMs = 0L
             var overlayBlockedFor: String? = null
             var pollCount = 0
 
@@ -237,7 +237,9 @@ class LimitService : Service() {
 
                 val blocked = current != null && !exemptPackage(current) && isDisturbing(current) &&
                     (state == null || SessionLogic.remainingMs(state, elapsedNow, isTracking) == 0L)
-                if (blocked && shownSessionForPackage != current) {
+                val modalRetryDue = shownSessionForPackage == current &&
+                    elapsedNow - lastModalAttemptElapsedMs >= MODAL_RETRY_MS
+                if (blocked && (shownSessionForPackage != current || modalRetryDue)) {
                     if (state == null) {
                         val label = labelFor(current)
                         appendLog(
@@ -246,6 +248,9 @@ class LimitService : Service() {
                         )
                         if (Settings.canDrawOverlays(this@LimitService)) {
                             overlayBlockedFor = null
+                            shownSessionForPackage = current
+                            lastModalAttemptElapsedMs = elapsedNow
+                            appendLog(this@LimitService, "MODAL_ATTEMPT pkg=$current kind=pause")
                             try {
                                 val intent = Intent(this@LimitService, PauseActivity::class.java)
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -261,7 +266,6 @@ class LimitService : Service() {
                                     intent.putExtra(PauseActivity.EXTRA_PROFILE_KEY, "")
                                 }
                                 startActivity(intent)
-                                shownSessionForPackage = current
                             } catch (e: Exception) {
                                 overlayBlockedFor = current
                                 appendLog(this@LimitService, "OVERLAY_FAIL ${e.message}")
@@ -278,6 +282,9 @@ class LimitService : Service() {
                         )
                         if (Settings.canDrawOverlays(this@LimitService)) {
                             overlayBlockedFor = null
+                            shownSessionForPackage = current
+                            lastModalAttemptElapsedMs = elapsedNow
+                            appendLog(this@LimitService, "MODAL_ATTEMPT pkg=$current kind=block")
                             try {
                                 val intent = Intent(this@LimitService, BlockOverlayActivity::class.java)
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -289,7 +296,6 @@ class LimitService : Service() {
                                     intent.putExtra(PauseActivity.EXTRA_PROFILE_KEY, target.second)
                                 }
                                 startActivity(intent)
-                                shownSessionForPackage = current
                             } catch (e: Exception) {
                                 overlayBlockedFor = current
                                 appendLog(this@LimitService, "OVERLAY_FAIL ${e.message}")
@@ -427,6 +433,7 @@ class LimitService : Service() {
     companion object {
         private const val CHANNEL_ID = "limit_monitor"
         private const val POLL_MS = 2_000L
+        private const val MODAL_RETRY_MS = 30_000L
         private const val BOOTSTRAP_TIMEOUT_MS = 10_000L
         private const val EVENT_LOOKBACK_MS = 5 * 60_000L
         private val TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
@@ -443,6 +450,11 @@ class LimitService : Service() {
         @Volatile
         var isTracking: Boolean = false
             private set
+
+        @JvmStatic
+        fun start(context: Context) {
+            ContextCompat.startForegroundService(context, Intent(context, LimitService::class.java))
+        }
 
         @JvmStatic
         fun appendLog(context: Context, line: String) {

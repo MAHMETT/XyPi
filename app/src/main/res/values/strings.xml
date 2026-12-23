@@ -1,29 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">xypi</string>
-    <string name="home_favorites_empty">Tekan lama aplikasi untuk menambah favorit.</string>
     <string name="drawer_empty">Tidak ada aplikasi.</string>
     <string name="drawer_favorites_title">Favorit</string>
     <string name="status_active">Aktif</string>
     <string name="status_inactive">Mati</string>
     <string name="status_hidden">Tersembunyi</string>
     <string name="status_visible">Tampil</string>
-    <string name="t1_title">Uji T1: batas waktu</string>
-    <string name="t1_usage_permission">Izin akses penggunaan</string>
-    <string name="t1_overlay_permission">Izin tampil di atas aplikasi</string>
-    <string name="t1_notification_permission">Izin notifikasi</string>
     <string name="t1_usage_rationale">Untuk menghitung waktu pakai, izinkan akses penggunaan. Data tetap di HP ini.</string>
     <string name="t1_overlay_rationale">Untuk menampilkan layar batas waktu di atas aplikasi lain, izinkan tampil di atas aplikasi.</string>
-    <string name="t1_start_service">Mulai uji</string>
-    <string name="t1_stop_service">Berhenti</string>
-    <string name="t1_overlay_body">Waktu %1$s habis.</string>
-    <string name="t1_overlay_detail">Uji T1: aplikasi ini sudah berada di depan selama 1 menit.</string>
-    <string name="t1_overlay_progress">1 dari 1 menit</string>
-    <string name="t1_back">Kembali</string>
-    <string name="t1_channel_name">Uji T1 batas waktu</string>
-    <string name="t1_notification_title">Uji T1 batas waktu berjalan</string>
-    <string name="t1_notification_text">Memantau aplikasi di depan. Ketuk untuk kembali ke xypi.</string>
-    <string name="t1_notification_no_permission">Izin penggunaan belum aktif. Ketuk untuk membuka xypi.</string>
     <string name="limit_channel_name">Batas waktu aplikasi</string>
     <string name="limit_notification_title">Batas waktu aktif</string>
     <string name="limit_notification_text">Memantau aplikasi di depan. Ketuk untuk kembali ke xypi.</string>
@@ -31,9 +16,9 @@
     <string name="limit_notification_no_overlay">Izin tampil di atas aplikasi belum aktif. Ketuk untuk membuka xypi.</string>
     <string name="limit_stop">Berhenti</string>
     <string name="limit_overlay_body">Waktu %1$s habis.</string>
-    <string name="limit_back">Kembali</string>
     <string name="menu_favorite_add">Tambah favorit</string>
     <string name="menu_favorite_remove">Hapus dari favorit</string>
+    <string name="menu_favorites_limit_reached">Favorit sudah 7. Hapus satu favorit untuk menambah yang lain.</string>
     <string name="menu_rename">Ganti nama</string>
     <string name="menu_hide">Sembunyikan</string>
     <string name="menu_mark_disturbing">Tandai pengganggu</string>
@@ -48,7 +33,6 @@
     <string name="pause_title">Buka %1$s?</string>
     <string name="pause_open">Buka</string>
     <string name="pause_cancel">Tidak jadi</string>
-    <string name="pause_countdown_description">%1$d detik</string>
     <string name="pause_session_body">Pilih durasi untuk membuka aplikasi ini.</string>
     <string name="pause_session_custom">Kustom</string>
     <string name="pause_session_custom_hint">Menit (1-120)</string>
@@ -56,7 +40,6 @@
     <string name="session_expired_body">Sesi untuk aplikasi ini sudah berakhir.</string>
     <string name="session_extend">Perpanjang</string>
     <string name="session_exit">Keluar</string>
-    <string name="onboarding_title">Selamat datang</string>
     <string name="onboarding_default_title">Jadikan xypi launcher default</string>
     <string name="onboarding_default_body">Agar xypi tampil setiap kali tombol Home ditekan. Langkah ini wajib. Tanpa ini, xypi tidak bisa dibuka dari Home.</string>
     <string name="onboarding_default_required_hint">Ketuk tombol di bawah untuk membuka pengaturan Home.</string>
@@ -93,15 +76,13 @@
     <string name="settings_rail_right">Kanan</string>
     <string name="settings_rail_left">Kiri</string>
     <string name="settings_hidden_title">Aplikasi tersembunyi</string>
-    <string name="settings_hidden_empty">Tidak ada aplikasi tersembunyi.</string>
+    <string name="settings_hidden_empty">Belum ada aplikasi tersembunyi. Tekan lama aplikasi, lalu pilih Sembunyikan.</string>
     <string name="settings_hidden_intro">Aplikasi tersembunyi tidak tampil di daftar utama. Ketuk baris untuk menyembunyikan atau menampilkan.</string>
-    <string name="hidden_empty_hint">Tekan lama aplikasi di daftar, lalu pilih Sembunyikan untuk menambahkannya.</string>
     <string name="hidden_gate_description">Buka kunci perangkat untuk melanjutkan.</string>
     <string name="hidden_no_lock_title">Kunci layar belum aktif</string>
     <string name="hidden_no_lock_body">Buat kunci layar di pengaturan HP dulu untuk membuka aplikasi tersembunyi.</string>
     <string name="pill_expand">Tampilkan aksi</string>
     <string name="pill_collapse">Sembunyikan aksi</string>
-    <string name="settings_service_start">Mulai</string>
     <string name="settings_service_inactive">Batas waktu tidak aktif. Ketuk untuk menyalakan lagi.</string>
     <string name="settings_usage_permission">Izin akses penggunaan</string>
     <string name="settings_overlay_permission">Izin tampil di atas aplikasi</string>
@@ -125,8 +106,6 @@
     <string name="stats_open_usage_settings">Buka Pengaturan</string>
     <string name="stats_loading">Memuat...</string>
     <string name="stats_trend_title">Tren pemakaian</string>
-    <string name="stats_today_total">Total hari ini</string>
-    <string name="stats_range_today">Hari ini</string>
     <string name="stats_range_week">7 hari</string>
     <string name="stats_range_month">30 hari</string>
     <string name="stats_top_apps_title">Aplikasi paling dipakai</string>

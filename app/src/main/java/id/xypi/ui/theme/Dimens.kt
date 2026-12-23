@@ -2,7 +2,6 @@ package id.xypi.ui.theme
 
 import androidx.compose.ui.unit.dp
 
-// Token spacing dan ukuran adalah rhythm layout.
 // Geometri internal komponen (chart, rail) tetap lokal di komponennya.
 object Space {
     val xs = 8.dp

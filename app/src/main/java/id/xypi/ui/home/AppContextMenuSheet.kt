@@ -1,8 +1,12 @@
 package id.xypi.ui.home
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -17,8 +21,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import id.xypi.R
+import id.xypi.ui.components.CardDivider
+import id.xypi.ui.components.SectionFooter
 import id.xypi.ui.components.SheetActionRow
 import id.xypi.ui.theme.Card
+import id.xypi.ui.theme.Ink
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.SwitchOff
@@ -54,14 +61,15 @@ fun AppContextMenuSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(bottom = Space.md),
         ) {
             Text(
                 text = displayLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.headlineSmall,
+                color = Ink,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -72,22 +80,31 @@ fun AppContextMenuSheet(
                         bottom = Space.sm,
                     ),
             )
+            val favoriteLimitReached = !isFavorite && !favoriteActionEnabled
             SheetActionRow(
                 label = stringResource(
                     if (isFavorite) R.string.menu_favorite_remove else R.string.menu_favorite_add,
                 ),
                 onClick = onToggleFavorite,
                 enabled = favoriteActionEnabled,
-                showDivider = true,
+                emphasized = false,
+                showDivider = !favoriteLimitReached,
             )
+            if (favoriteLimitReached) {
+                SectionFooter(
+                    text = stringResource(R.string.menu_favorites_limit_reached),
+                    modifier = Modifier.padding(
+                        start = Sizes.pageMargin,
+                        end = Sizes.pageMargin,
+                        bottom = Space.xs,
+                    ),
+                )
+                CardDivider()
+            }
             SheetActionRow(
                 label = stringResource(R.string.menu_rename),
                 onClick = onRenameClick,
-                showDivider = true,
-            )
-            SheetActionRow(
-                label = stringResource(R.string.menu_hide),
-                onClick = onHideClick,
+                emphasized = false,
                 showDivider = true,
             )
             SheetActionRow(
@@ -99,11 +116,26 @@ fun AppContextMenuSheet(
                     },
                 ),
                 onClick = onToggleDisturbing,
+                emphasized = false,
                 showDivider = true,
             )
             SheetActionRow(
                 label = stringResource(R.string.menu_app_info),
                 onClick = onAppInfoClick,
+                emphasized = false,
+            )
+            Spacer(Modifier.height(Space.xs))
+            SheetActionRow(
+                label = stringResource(R.string.menu_hide),
+                onClick = onHideClick,
+                emphasized = false,
+                destructive = true,
+            )
+            Spacer(Modifier.height(Space.xs))
+            SheetActionRow(
+                label = stringResource(R.string.rename_cancel),
+                onClick = onDismiss,
+                emphasized = true,
             )
         }
     }
@@ -141,6 +173,12 @@ private fun AppContextMenuSheetPreviewDark() {
 @Composable
 private fun AppContextMenuSheetPreviewFavorite() {
     SheetPreviewContent(isFavorite = true, favoriteActionEnabled = true, isDisturbing = false)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AppContextMenuSheetPreviewLimitReached() {
+    SheetPreviewContent(isFavorite = false, favoriteActionEnabled = false, isDisturbing = false)
 }
 
 @Preview(showBackground = true, fontScale = 2f)

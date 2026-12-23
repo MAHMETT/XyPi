@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
@@ -21,12 +22,14 @@ fun StateMessage(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    textAlign: TextAlign = TextAlign.Start,
 ) {
     Column(modifier = modifier) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = textAlign,
         )
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(Space.sm))
@@ -63,4 +66,19 @@ private fun StateMessagePreviewDark() {
 @Composable
 private fun StateMessagePreviewLargeFont() {
     StateMessagePreviewContent()
+}
+
+@Preview(showBackground = true, widthDp = 390)
+@Composable
+private fun StateMessagePreviewCentered() {
+    XypiTheme {
+        StateMessage(
+            text = "Belum ada aplikasi tersembunyi. Tekan lama aplikasi, lalu pilih Sembunyikan.",
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(Sizes.pageMargin),
+        )
+    }
 }

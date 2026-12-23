@@ -104,7 +104,6 @@ fun HiddenNoLockDialog(
     )
 }
 
-// Dialog tidak ter-render di preview statis; preview menjaga kontrak kompilasi.
 @Preview(showBackground = true, widthDp = 390, heightDp = 640)
 @Composable
 private fun HiddenNoLockDialogPreviewDark() {

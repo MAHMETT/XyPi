@@ -127,26 +127,28 @@ class MainActivity : ComponentActivity() {
                 fun openEntry(entry: AppEntry) {
                     val tapElapsedMs = SystemClock.elapsedRealtime()
                     if (tapElapsedMs - lastOpenEntryElapsedMs < OPEN_ENTRY_DEBOUNCE_MS) return
+                    if (!settingsLoaded) return
                     val snapshot = sessions
-                    if (!snapshot.loaded) return
+                    val isExempt = ExemptPackages.isExempt(
+                        entry.packageName,
+                        context.packageName,
+                        defaultDialerPackage,
+                    )
+                    val isDisturbing = entry.identityKey() in settings.disturbingKeys
+                    if (!snapshot.loaded && (!isDisturbing || isExempt)) return
                     lastOpenEntryElapsedMs = tapElapsedMs
 
-                    if (ExemptPackages.isExempt(
-                            entry.packageName,
-                            context.packageName,
-                            defaultDialerPackage,
-                        )
-                    ) {
+                    if (isExempt) {
                         appRepository.launchApp(entry)
                         return
                     }
-                    if (entry.identityKey() !in settings.disturbingKeys) {
+                    if (!isDisturbing) {
                         appRepository.launchApp(entry)
                         return
                     }
                     val nowElapsedMs = SystemClock.elapsedRealtime()
                     val trustRunningSegment = LimitService.isTracking
-                    val state = snapshot.states[entry.packageName]
+                    val state = if (snapshot.loaded) snapshot.states[entry.packageName] else null
                     val displayLabel = AppListLogic.displayLabel(entry, customLabels)
                     when {
                         state == null -> {
@@ -159,7 +161,8 @@ class MainActivity : ComponentActivity() {
                             }
                             context.startActivity(intent)
                         }
-                        SessionLogic.isActive(state, nowElapsedMs, trustRunningSegment) -> {
+                        trustRunningSegment &&
+                            SessionLogic.isActive(state, nowElapsedMs, trustRunningSegment) -> {
                             appRepository.launchApp(entry)
                         }
                         else -> {

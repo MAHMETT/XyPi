@@ -1,10 +1,12 @@
 package id.xypi.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -28,6 +30,52 @@ import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
 
 @Composable
+fun XypiAlertCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+    actions: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = modifier
+            .widthIn(max = Sizes.dialogMaxWidth)
+            .fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = XypiShapes.dialog,
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(Sizes.pageMargin)
+                .imePadding(),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(Space.sm))
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .weight(1f, fill = false),
+            ) {
+                content()
+            }
+            Spacer(Modifier.height(Space.md))
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
+                horizontalAlignment = Alignment.End,
+            ) {
+                actions()
+            }
+        }
+    }
+}
+
+@Composable
 fun XypiDialog(
     onDismissRequest: () -> Unit,
     title: String,
@@ -45,63 +93,36 @@ fun XypiDialog(
                 .padding(horizontal = Space.md),
             contentAlignment = Alignment.Center,
         ) {
-            Surface(
-                modifier = modifier
-                    .widthIn(max = Sizes.dialogMaxWidth)
-                    .fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface,
-                shape = XypiShapes.dialog,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(Sizes.pageMargin)
-                        .imePadding(),
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(Space.sm))
-                    Column(
-                        modifier = Modifier
-                            .verticalScroll(rememberScrollState())
-                            .weight(1f, fill = false),
-                    ) {
-                        content()
-                    }
-                    Spacer(Modifier.height(Space.md))
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(Space.xs),
-                        horizontalAlignment = Alignment.End,
-                    ) {
-                        actions()
-                    }
-                }
-            }
+            XypiAlertCard(
+                title = title,
+                modifier = modifier,
+                content = content,
+                actions = actions,
+            )
         }
     }
 }
 
-// Catatan: Dialog tidak ter-render di preview statis; preview ini hanya menjaga kontrak kompilasi.
+@Composable
+private fun XypiDialogPreviewContent() {
+    XypiDialog(
+        onDismissRequest = {},
+        title = "Buka Instagram?",
+        content = {
+            NoteText("Pilih durasi untuk membuka aplikasi ini.")
+        },
+        actions = {
+            TextAction(label = "Tidak jadi", onClick = {})
+            TextAction(label = "Buka", onClick = {}, emphasized = false)
+        },
+    )
+}
+
 @Preview(showBackground = true, widthDp = 390, heightDp = 640)
 @Composable
 private fun XypiDialogPreviewDark() {
     XypiTheme {
-        XypiDialog(
-            onDismissRequest = {},
-            title = "Buka Instagram?",
-            content = {
-                NoteText("Pilih durasi untuk membuka aplikasi ini.")
-            },
-            actions = {
-                TextAction(label = "Tidak jadi", onClick = {})
-                TextAction(label = "Buka", onClick = {}, emphasized = false)
-            },
-        )
+        XypiDialogPreviewContent()
     }
 }
 
@@ -109,16 +130,42 @@ private fun XypiDialogPreviewDark() {
 @Composable
 private fun XypiDialogPreviewLargeFont() {
     XypiTheme {
-        XypiDialog(
-            onDismissRequest = {},
-            title = "Buka Instagram?",
-            content = {
-                NoteText("Pilih durasi untuk membuka aplikasi ini.")
-            },
-            actions = {
-                TextAction(label = "Tidak jadi", onClick = {})
-                TextAction(label = "Buka", onClick = {}, emphasized = false)
-            },
-        )
+        XypiDialogPreviewContent()
     }
+}
+
+@Composable
+private fun XypiAlertCardPreviewContent() {
+    XypiTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(Space.md),
+            contentAlignment = Alignment.Center,
+        ) {
+            XypiAlertCard(
+                title = "Buka Instagram?",
+                content = {
+                    NoteText("Pilih durasi untuk membuka aplikasi ini.")
+                },
+                actions = {
+                    TextAction(label = "Tidak jadi", onClick = {})
+                    TextAction(label = "Buka", onClick = {}, emphasized = false)
+                },
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 640)
+@Composable
+private fun XypiAlertCardPreviewDark() {
+    XypiAlertCardPreviewContent()
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 640, fontScale = 2f)
+@Composable
+private fun XypiAlertCardPreviewLargeFont() {
+    XypiAlertCardPreviewContent()
 }
