@@ -430,10 +430,6 @@ private fun AppToggleStep(
 }
 
 @Composable
-private fun onboardingPermissionStatus(granted: Boolean): String =
-    stringResource(if (granted) R.string.status_active else R.string.status_inactive)
-
-@Composable
 private fun LimitsStep(
     usageGranted: Boolean,
     overlayGranted: Boolean,
@@ -456,19 +452,19 @@ private fun LimitsStep(
         GroupedCard {
             ValueRow(
                 label = stringResource(R.string.settings_usage_permission),
-                value = onboardingPermissionStatus(usageGranted),
+                value = permissionStatus(usageGranted),
                 onClick = onUsageClick,
                 showDivider = true,
             )
             ValueRow(
                 label = stringResource(R.string.settings_overlay_permission),
-                value = onboardingPermissionStatus(overlayGranted),
+                value = permissionStatus(overlayGranted),
                 onClick = onOverlayClick,
                 showDivider = true,
             )
             ValueRow(
                 label = stringResource(R.string.settings_notifications_permission),
-                value = onboardingPermissionStatus(notificationsGranted),
+                value = permissionStatus(notificationsGranted),
                 onClick = onNotificationsClick,
             )
         }
@@ -485,13 +481,6 @@ private fun LimitsStep(
         )
     }
 }
-
-private fun previewEntry(label: String) = AppEntry(
-    label = label,
-    packageName = "com.example.${label.lowercase().filter { it.isLetterOrDigit() }}",
-    className = "com.example.MainActivity",
-    profileKey = "personal",
-)
 
 private val PreviewApps = listOf(
     previewEntry("WhatsApp"),

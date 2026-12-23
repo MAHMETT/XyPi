@@ -11,6 +11,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private fun startOfDayMillis(date: LocalDate, zone: ZoneId): Long =
+    date.atStartOfDay(zone).toInstant().toEpochMilli()
+
 data class AppUsageSummary(
     val packageName: String,
     val label: String,
@@ -182,8 +185,6 @@ object UsageStatsLogic {
         }
     }
 
-    private fun startOfDayMillis(date: LocalDate, zone: ZoneId): Long =
-        date.atStartOfDay(zone).toInstant().toEpochMilli()
 }
 
 class UsageStatsRepository(
@@ -283,8 +284,6 @@ class UsageStatsRepository(
         )
     }
 
-    private fun startOfDayMillis(date: LocalDate, zone: ZoneId): Long =
-        date.atStartOfDay(zone).toInstant().toEpochMilli()
 
     private fun labelFor(packageName: String): String = try {
         packageManager.getApplicationLabel(

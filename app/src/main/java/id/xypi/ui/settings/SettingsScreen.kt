@@ -764,7 +764,7 @@ private fun HiddenPage(
 }
 
 @Composable
-private fun permissionStatus(granted: Boolean): String =
+internal fun permissionStatus(granted: Boolean): String =
     stringResource(if (granted) R.string.status_active else R.string.status_inactive)
 
 @Composable
@@ -777,7 +777,7 @@ private fun fontSizeLabel(option: FontSizeOption): String = stringResource(
     },
 )
 
-private fun previewEntry(label: String) = AppEntry(
+internal fun previewEntry(label: String) = AppEntry(
     label = label,
     packageName = "com.example.${label.lowercase().filter { it.isLetterOrDigit() }}",
     className = "com.example.MainActivity",
