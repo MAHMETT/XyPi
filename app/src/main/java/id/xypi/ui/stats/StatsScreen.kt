@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -142,9 +143,11 @@ private fun StatsContent(
     Spacer(Modifier.height(Space.xs))
     val maxDay = summary.dailyTotalsLast7.maxOfOrNull { it.totalSeconds } ?: 0L
     val lastDayIndex = summary.dailyTotalsLast7.lastIndex
-    val trendDescription = summary.dailyTotalsLast7.joinToString(separator = ", ") { day ->
-        "${day.date.dayOfMonth}: ${UsageStatsLogic.formatDuration(day.totalSeconds)}"
+    val trendItems = mutableListOf<String>()
+    for (day in summary.dailyTotalsLast7) {
+        trendItems += "${day.date.dayOfMonth}: ${durationLabel(day.totalSeconds)}"
     }
+    val trendDescription = trendItems.joinToString(separator = ", ")
     GroupedCard {
         Column(
             modifier = Modifier
@@ -271,6 +274,18 @@ private fun rangeLabelRes(range: UsageRange): Int = when (range) {
 }
 
 @Composable
+private fun durationLabel(totalSeconds: Long): String {
+    val parts = UsageStatsLogic.durationParts(totalSeconds)
+    val hours = pluralStringResource(R.plurals.duration_hours, parts.hours.toInt(), parts.hours)
+    val minutes = pluralStringResource(R.plurals.duration_minutes, parts.minutes.toInt(), parts.minutes)
+    return when {
+        parts.hours == 0L -> minutes
+        parts.minutes == 0L -> hours
+        else -> stringResource(R.string.duration_combined, hours, minutes)
+    }
+}
+
+@Composable
 private fun StatsSummaryCard(
     range: UsageRange,
     totalSeconds: Long,
@@ -311,7 +326,7 @@ private fun StatsSummaryCard(
             SectionFooter(text = stringResource(R.string.stats_total_label))
             Spacer(Modifier.height(Space.xs))
             Text(
-                text = UsageStatsLogic.formatDuration(totalSeconds),
+                text = durationLabel(totalSeconds),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = onBackground,
@@ -384,7 +399,7 @@ private fun AppUsageRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                NoteText(text = UsageStatsLogic.formatDuration(segment.seconds))
+                NoteText(text = durationLabel(segment.seconds))
             }
         }
         if (showDivider) {
@@ -469,7 +484,7 @@ private fun StatsLegendRow(
             )
             Spacer(Modifier.width(Space.xs))
             Text(
-                text = UsageStatsLogic.formatDuration(seconds),
+                text = durationLabel(seconds),
                 style = MaterialTheme.typography.bodyLarge,
                 color = valueColor,
             )

@@ -30,7 +30,10 @@ Run the complete local check and make sure every part passes:
 
 ```bash
 ./gradlew lint testDebugUnitTest assembleDebug
+python3 tools/check_i18n.py .
 ```
+
+Only locales marked `admitted` in the [language inventory](i18n-inventory.md) may ship in a release. A locale that is still a candidate (for example a draft waiting for native review) must be removed from the release build or the release must wait.
 
 ### 4. Build the APK for GitHub
 
@@ -83,7 +86,8 @@ The tag must match the version in `versionName` with a `v` in front. See the [ta
 
 - [ ] `versionName` and `versionCode` are updated together.
 - [ ] `CHANGELOG.md` has a plain-language section for this version.
-- [ ] `./gradlew lint testDebugUnitTest assembleDebug` passes.
+- [ ] `./gradlew lint testDebugUnitTest assembleDebug` and `python3 tools/check_i18n.py .` pass.
+- [ ] Every locale in the build is `admitted` in `docs/i18n-inventory.md` (complete translation plus recorded native reviewer).
 - [ ] The benchmark APK is built and has been tried on a phone when possible.
 - [ ] The APK checksum file is created.
 - [ ] The annotated tag `vX.Y.Z` exists and has not been used before.

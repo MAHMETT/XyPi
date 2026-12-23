@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import id.xypi.MainActivity
+import id.xypi.R
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
@@ -33,7 +34,7 @@ class BlockOverlayActivity : ComponentActivity() {
         val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME).orEmpty()
         val appLabel = intent.getStringExtra(EXTRA_APP_LABEL)
             ?.takeIf { it.isNotBlank() }
-            ?: packageName.ifBlank { "aplikasi" }
+            ?: packageName.ifBlank { getString(R.string.common_app_fallback) }
         val className = intent.getStringExtra(PauseActivity.EXTRA_CLASS_NAME).orEmpty()
         val profileKey = intent.getStringExtra(PauseActivity.EXTRA_PROFILE_KEY).orEmpty()
         val fromDrawer = intent.getBooleanExtra(EXTRA_FROM_DRAWER, false)

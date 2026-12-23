@@ -25,6 +25,11 @@ android {
         compose = true
     }
 
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("in", "en")
+    }
+
     buildTypes {
         // Varian seperti rilis untuk Macrobenchmark: tanpa debuggable, ditandatangani debug agar bisa diinstall.
         create("benchmark") {

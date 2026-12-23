@@ -9,15 +9,15 @@ import org.junit.Test
 
 class UsageStatsLogicTest {
     @Test
-    fun formatDurationHandlesRanges() {
-        assertEquals("0 menit", UsageStatsLogic.formatDuration(0))
-        assertEquals("0 menit", UsageStatsLogic.formatDuration(59))
-        assertEquals("1 menit", UsageStatsLogic.formatDuration(60))
-        assertEquals("59 menit", UsageStatsLogic.formatDuration(3599))
-        assertEquals("1 jam", UsageStatsLogic.formatDuration(3600))
-        assertEquals("1 jam 1 menit", UsageStatsLogic.formatDuration(3660))
-        assertEquals("2 jam 20 menit", UsageStatsLogic.formatDuration(8400))
-        assertEquals("0 menit", UsageStatsLogic.formatDuration(-5))
+    fun durationPartsHandlesRanges() {
+        assertEquals(DurationParts(0, 0), UsageStatsLogic.durationParts(0))
+        assertEquals(DurationParts(0, 0), UsageStatsLogic.durationParts(59))
+        assertEquals(DurationParts(0, 1), UsageStatsLogic.durationParts(60))
+        assertEquals(DurationParts(0, 59), UsageStatsLogic.durationParts(3599))
+        assertEquals(DurationParts(1, 0), UsageStatsLogic.durationParts(3600))
+        assertEquals(DurationParts(1, 1), UsageStatsLogic.durationParts(3660))
+        assertEquals(DurationParts(2, 20), UsageStatsLogic.durationParts(8400))
+        assertEquals(DurationParts(0, 0), UsageStatsLogic.durationParts(-5))
     }
 
     @Test

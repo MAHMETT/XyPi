@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
 import id.xypi.MainActivity
+import id.xypi.R
 import id.xypi.data.AppEntry
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
@@ -44,7 +45,7 @@ class PauseActivity : ComponentActivity() {
         val profileKey = intent.getStringExtra(EXTRA_PROFILE_KEY).orEmpty()
         val appLabel = intent.getStringExtra(EXTRA_APP_LABEL)
             ?.takeIf { it.isNotBlank() }
-            ?: packageName.ifBlank { "aplikasi" }
+            ?: packageName.ifBlank { getString(R.string.common_app_fallback) }
         val openTarget = intent.getBooleanExtra(EXTRA_OPEN_TARGET, false)
         setContent {
             val context = LocalContext.current

@@ -1,6 +1,14 @@
 # Changelog
 
-This changelog is written for everyone, not only developers. It records what changed in each public release of XyPi.
+This changelog is written for everyone, not only developers. It records what changed in each public release of XyPi. Work that is done but not published yet sits under **Unreleased** at the top and is not part of any download until a version number is assigned to it.
+
+## Unreleased
+
+### Language
+
+- A new **Language** page in Settings lets you follow your phone's language or choose the app language yourself. Choosing a language by hand is available on Android 13 and newer; older versions follow the phone's language.
+- Indonesian stays the fallback language. A complete English version exists as a draft and will ship only after a native-speaker review, so it is not in v0.7.4 yet.
+- Duration labels such as "1 hour" and "3 days" now use the correct wording for each language, and the time-limit notification follows the language you picked.
 
 ## v0.7.4 - 2026-12-23
 
@@ -33,4 +41,4 @@ XyPi v0.7.4 is the first public release. It brings a calm, text-only home screen
 - XyPi uses a dark, calm grouped layout that is easy on the eyes.
 - The app uses the Atkinson Hyperlegible font and offers four text sizes, from Small to Very Large.
 
-**Language note:** The app screens are in Indonesian for now. This changelog and the project guides are in English.
+**Language note:** In v0.7.4 the app screens are in Indonesian. English is finished as a draft but waits for a native-speaker review before it can ship (see Unreleased above). This changelog and the project guides are in English.

@@ -19,13 +19,18 @@ class RailDragBenchmark {
         metrics = listOf(FrameTimingMetric()),
         startupMode = StartupMode.WARM,
         iterations = 10,
-        setupBlock = { pressHome() },
+        setupBlock = {
+            pinTargetLocaleToIndonesian(device)
+            pressHome()
+        },
     ) {
         startActivityAndWait(launchIntent())
         // Cari rel lewat contentDescription agar posisi kiri/kanan mengikuti pengaturan; fallback: x = displayWidth - 24dp.
-        val rail = onElement(timeoutMs = 15_000) {
-            contentDescription?.toString() == RAIL_CONTENT_DESCRIPTION
-        }
+        val rail = requireNotNull(
+            onElementOrNull(timeoutMs = 15_000) {
+                contentDescription?.toString() == RAIL_CONTENT_DESCRIPTION
+            },
+        ) { "locale pin failed / expected Indonesian UI: letter rail" }
         val bounds = rail.visibleBounds
         val x = bounds.centerX()
         val upper = bounds.top + (bounds.height() * 0.25f).toInt()

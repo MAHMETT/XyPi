@@ -3,22 +3,24 @@
 Baca `PRD.md`, `DESIGN.md`, dan `TASKS.md` sebelum bekerja.
 
 ## Stack
-Kotlin, Jetpack Compose, DataStore, Room, Coroutines/Flow. Satu modul `app`.
-`minSdk 26`, `targetSdk 36`. Tanpa framework DI di MVP.
+Kotlin, Jetpack Compose, DataStore, Coroutines/Flow. Tanpa Room, tanpa framework DI. Dua modul Gradle: `:app` dan `:macrobenchmark` (benchmark, di luar APK aplikasi).
+`minSdk 26`, `targetSdk 36`, `compileSdk 37`. Baca versi dan dependensi aktual di `app/build.gradle.kts`, jangan menebak dari dokumen ini.
 
 ## Struktur
 ```
 app/src/main/java/<paket>/
-  data/      # repository, DataStore, Room
+  data/      # repository, DataStore, logika sesi/statistik
   limit/     # usage, service, overlay
-  ui/home/  ui/drawer/  ui/pause/  ui/settings/  ui/theme/
+  ui/components/  ui/drawer/  ui/home/  ui/pause/  ui/settings/  ui/stats/  ui/theme/
+macrobenchmark/  # modul benchmark terpisah (:macrobenchmark)
+tools/check_i18n.py  # validasi kelengkapan string/plural antar-locale
 ```
 
 ## Aturan wajib
 - Dilarang: izin `INTERNET`, `QUERY_ALL_PACKAGES`, AccessibilityService, analytics, ikon aplikasi di UI.
 - Library atau izin baru harus disetujui manusia.
 - Warna, ukuran, dan font hanya dari `ui/theme`.
-- String di `strings.xml`, bahasa Indonesia.
+- Sumber string di `values/strings.xml`, bahasa Indonesia sebagai fallback terakhir; terjemahan di `values-<locale>/`, hanya dirilis jika lengkap dan direview native sesuai `docs/i18n-inventory.md`; string UI baru ditambahkan ke sumber Indonesia dulu, lalu diterjemahkan per batch; `app_name` ("xypi") tidak diterjemahkan.
 - Tidak ada I/O atau query paket di main thread. Daftar aplikasi di-cache.
 - Kerjakan hanya tugas yang diminta. Jika PRD ambigu, tanya.
 
@@ -28,7 +30,7 @@ app/src/main/java/<paket>/
 - **Coding:** data, logika, dan tes.
 
 ## Selesai berarti
-1. `./gradlew lint testDebugUnitTest assembleDebug` lolos.
+1. `./gradlew lint testDebugUnitTest assembleDebug` lolos. Jika menyentuh string/plural/locale, `python3 tools/check_i18n.py .` juga lolos.
 2. Kriteria penerimaan terpenuhi, dengan langkah uji manual ditulis.
-3. Logika waktu (reset harian, sisa waktu) punya unit test.
+3. Logika waktu dan sesi (sisa waktu sesi, kedaluwarsa, durasi/plural) punya unit test.
 4. Satu tugas, satu commit. Jangan klaim sudah diuji di HP jika belum.

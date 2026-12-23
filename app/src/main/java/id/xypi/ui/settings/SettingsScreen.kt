@@ -1,5 +1,6 @@
 package id.xypi.ui.settings
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -8,16 +9,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -36,6 +40,7 @@ import id.xypi.ui.components.ChoiceDropdownMenuItem
 import id.xypi.ui.components.GroupedCard
 import id.xypi.ui.components.HiddenNoLockDialog
 import id.xypi.ui.components.PageHeader
+import id.xypi.ui.components.SearchField
 import id.xypi.ui.components.SectionFooter
 import id.xypi.ui.components.SectionHeader
 import id.xypi.ui.components.StateMessage
@@ -50,8 +55,9 @@ import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
+import kotlinx.coroutines.delay
 
-private enum class SettingsPage { Menu, Permissions, Limits, FontSize, Hidden }
+private enum class SettingsPage { Menu, Permissions, Limits, FontSize, Hidden, Language }
 
 @Composable
 fun SettingsScreen(
@@ -66,6 +72,8 @@ fun SettingsScreen(
     disturbingKeys: Set<String>,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
+    languageOptions: List<LanguageOption>,
+    selectedLanguageTag: String?,
     customLabels: Map<String, String>,
     onUsagePermissionClick: () -> Unit,
     onOverlayPermissionClick: () -> Unit,
@@ -75,6 +83,7 @@ fun SettingsScreen(
     onSetHidden: (AppEntry, Boolean) -> Unit,
     onRailSideChange: (AlphabetRailSide) -> Unit,
     onFontSizeChange: (FontSizeOption) -> Unit,
+    onLanguageChange: (String?) -> Unit,
     onBack: () -> Unit,
     showSearchBar: Boolean,
     onToggleSearchBar: () -> Unit,
@@ -82,7 +91,7 @@ fun SettingsScreen(
     onRetryLoadApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var page by remember { mutableStateOf(SettingsPage.Menu) }
+    var page by rememberSaveable { mutableStateOf(SettingsPage.Menu) }
 
     BackHandler(enabled = page != SettingsPage.Menu) {
         page = SettingsPage.Menu
@@ -102,6 +111,8 @@ fun SettingsScreen(
         disturbingKeys = disturbingKeys,
         railSide = railSide,
         fontSize = fontSize,
+        languageOptions = languageOptions,
+        selectedLanguageTag = selectedLanguageTag,
         customLabels = customLabels,
         onUsagePermissionClick = onUsagePermissionClick,
         onOverlayPermissionClick = onOverlayPermissionClick,
@@ -111,6 +122,7 @@ fun SettingsScreen(
         onSetHidden = onSetHidden,
         onRailSideChange = onRailSideChange,
         onFontSizeChange = onFontSizeChange,
+        onLanguageChange = onLanguageChange,
         onBack = onBack,
         showSearchBar = showSearchBar,
         onToggleSearchBar = onToggleSearchBar,
@@ -135,6 +147,8 @@ private fun SettingsContent(
     disturbingKeys: Set<String>,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
+    languageOptions: List<LanguageOption>,
+    selectedLanguageTag: String?,
     customLabels: Map<String, String>,
     onUsagePermissionClick: () -> Unit,
     onOverlayPermissionClick: () -> Unit,
@@ -144,6 +158,7 @@ private fun SettingsContent(
     onSetHidden: (AppEntry, Boolean) -> Unit,
     onRailSideChange: (AlphabetRailSide) -> Unit,
     onFontSizeChange: (FontSizeOption) -> Unit,
+    onLanguageChange: (String?) -> Unit,
     onBack: () -> Unit,
     showSearchBar: Boolean,
     onToggleSearchBar: () -> Unit,
@@ -157,13 +172,16 @@ private fun SettingsContent(
         onNoLock = { showNoLockDialog = true },
     )
     key(page) {
-        if (page == SettingsPage.Limits || page == SettingsPage.Hidden) {
+        if (page == SettingsPage.Limits ||
+            page == SettingsPage.Hidden ||
+            page == SettingsPage.Language
+        ) {
             // Daftar panjang: satu LazyColumn (header ikut item pertama) agar hanya baris terlihat yang disusun.
             XypiScaffold(modifier = modifier, scrollable = false) {
                 val title = stringResource(pageTitleRes(page))
                 val onSubpageBack: () -> Unit = { onPageChange(SettingsPage.Menu) }
-                if (page == SettingsPage.Limits) {
-                    LimitsPage(
+                when (page) {
+                    SettingsPage.Limits -> LimitsPage(
                         title = title,
                         onBack = onSubpageBack,
                         helperText = stringResource(R.string.settings_limits_intro),
@@ -175,8 +193,8 @@ private fun SettingsContent(
                         onRetryLoadApps = onRetryLoadApps,
                         modifier = Modifier.weight(1f),
                     )
-                } else {
-                    HiddenPage(
+
+                    SettingsPage.Hidden -> HiddenPage(
                         title = title,
                         onBack = onSubpageBack,
                         helperText = stringResource(R.string.settings_hidden_intro),
@@ -186,6 +204,15 @@ private fun SettingsContent(
                         customLabels = customLabels,
                         onSetHidden = onSetHidden,
                         onRetryLoadApps = onRetryLoadApps,
+                        modifier = Modifier.weight(1f),
+                    )
+
+                    else -> LanguagePage(
+                        title = title,
+                        onBack = onSubpageBack,
+                        languageOptions = languageOptions,
+                        selectedLanguageTag = selectedLanguageTag,
+                        onLanguageChange = onLanguageChange,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -218,6 +245,8 @@ private fun SettingsContent(
                         hiddenCount = hiddenCount,
                         railSide = railSide,
                         fontSize = fontSize,
+                        languageOptions = languageOptions,
+                        selectedLanguageTag = selectedLanguageTag,
                         showSearchBar = showSearchBar,
                         onPageChange = onPageChange,
                         onHiddenClick = triggerHiddenGate,
@@ -244,6 +273,8 @@ private fun SettingsContent(
                     )
 
                     SettingsPage.Hidden -> Unit
+
+                    SettingsPage.Language -> Unit
                 }
             }
         }
@@ -259,6 +290,7 @@ private fun pageTitleRes(page: SettingsPage): Int = when (page) {
     SettingsPage.Limits -> R.string.settings_limits_title
     SettingsPage.FontSize -> R.string.settings_menu_font_size
     SettingsPage.Hidden -> R.string.settings_hidden_title
+    SettingsPage.Language -> R.string.language_title
 }
 
 @Composable
@@ -286,6 +318,8 @@ private fun MenuPage(
     hiddenCount: Int,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
+    languageOptions: List<LanguageOption>,
+    selectedLanguageTag: String?,
     showSearchBar: Boolean,
     onPageChange: (SettingsPage) -> Unit,
     onHiddenClick: () -> Unit,
@@ -294,6 +328,14 @@ private fun MenuPage(
 ) {
     var railExpanded by remember { mutableStateOf(false) }
     val activePermissions = listOf(usageGranted, overlayGranted, notificationsGranted).count { it }
+    val languageEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val languageValue = if (selectedLanguageTag == null) {
+        stringResource(R.string.language_auto)
+    } else {
+        languageOptions.firstOrNull {
+            languageTagMatches(selectedLanguageTag, it.languageTag)
+        }?.endonym ?: stringResource(R.string.language_auto)
+    }
     SectionHeader(text = stringResource(R.string.settings_section_general))
     Spacer(Modifier.height(Space.xs))
     GroupedCard {
@@ -368,7 +410,18 @@ private fun MenuPage(
             label = stringResource(R.string.settings_menu_font_size),
             value = fontSizeLabel(fontSize),
             onClick = { onPageChange(SettingsPage.FontSize) },
+            showDivider = true,
         )
+        ValueRow(
+            label = stringResource(R.string.language_title),
+            value = languageValue,
+            onClick = { if (languageEnabled) onPageChange(SettingsPage.Language) },
+            enabled = languageEnabled,
+        )
+    }
+    if (!languageEnabled) {
+        Spacer(Modifier.height(Space.xs))
+        SectionFooter(text = stringResource(R.string.language_api_note))
     }
 }
 
@@ -492,6 +545,93 @@ private fun LimitsPage(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LanguagePage(
+    title: String,
+    onBack: () -> Unit,
+    languageOptions: List<LanguageOption>,
+    selectedLanguageTag: String?,
+    onLanguageChange: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var rawQuery by rememberSaveable { mutableStateOf("") }
+    var debouncedQuery by rememberSaveable { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    val followSystemLabel = stringResource(R.string.language_follow_system)
+    val normalizedQuery = normalizeLanguageSearch(debouncedQuery)
+    val showFollowSystem = normalizedQuery.isEmpty() ||
+        normalizeLanguageSearch(followSystemLabel).contains(normalizedQuery)
+    val visibleOptions = languageOptions.filter { option ->
+        normalizedQuery.isEmpty() ||
+            normalizeLanguageSearch(option.endonym).contains(normalizedQuery) ||
+            normalizeLanguageSearch(option.languageTag).contains(normalizedQuery)
+    }
+    val rows = buildList<Pair<String?, String>> {
+        if (showFollowSystem) add(null to followSystemLabel)
+        visibleOptions.forEach { add(it.languageTag to it.endonym) }
+    }
+
+    LaunchedEffect(rawQuery) {
+        delay(120)
+        debouncedQuery = rawQuery
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+    ) {
+        item(contentType = "header") {
+            SettingsHeader(title = title, onBack = onBack)
+        }
+        item(contentType = "search") {
+            SearchField(
+                value = rawQuery,
+                onValueChange = { rawQuery = it },
+                placeholder = stringResource(R.string.language_search_hint),
+                clearContentDescription = stringResource(R.string.language_search_clear),
+                modifier = Modifier.padding(bottom = Space.xs),
+            )
+        }
+        if (rows.isEmpty()) {
+            item(contentType = "message") {
+                SectionFooter(text = stringResource(R.string.language_search_no_results))
+            }
+        } else {
+            itemsIndexed(
+                items = rows,
+                key = { _, row -> row.first ?: "follow_system" },
+                contentType = { _, _ -> "language" },
+            ) { index, row ->
+                val tag = row.first
+                val selected = if (tag == null) {
+                    selectedLanguageTag == null
+                } else {
+                    languageTagMatches(selectedLanguageTag, tag)
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = groupedRowShape(index, rows.size),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    CheckRow(
+                        label = row.second,
+                        selected = selected,
+                        onClick = { onLanguageChange(tag) },
+                        role = Role.RadioButton,
+                        showDivider = index != rows.lastIndex,
+                    )
+                }
+            }
+        }
+        item(contentType = "footer") {
+            Spacer(Modifier.height(Space.xs))
+            SectionFooter(text = stringResource(R.string.language_fallback_note))
         }
     }
 }
@@ -677,6 +817,8 @@ private fun SettingsPreviewContent(
         disturbingKeys = setOf(PreviewApps[0].identityKey()),
         railSide = AlphabetRailSide.Right,
         fontSize = fontSize,
+        languageOptions = LANGUAGE_OPTIONS,
+        selectedLanguageTag = null,
         customLabels = mapOf(PreviewApps[1].identityKey() to "WhatsApp Bisnis"),
         onUsagePermissionClick = {},
         onOverlayPermissionClick = {},
@@ -686,6 +828,7 @@ private fun SettingsPreviewContent(
         onSetHidden = { _, _ -> },
         onRailSideChange = {},
         onFontSizeChange = {},
+        onLanguageChange = {},
         onBack = {},
         showSearchBar = true,
         onToggleSearchBar = {},
@@ -785,4 +928,22 @@ private fun SettingsPreviewHiddenFailed() {
         fontSize = FontSizeOption.Normal,
         loadState = AppLoadState.Failed,
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsPreviewLanguageDark() {
+    SettingsPreview(page = SettingsPage.Language, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true, fontScale = 2f)
+@Composable
+private fun SettingsPreviewLanguageLargeFont() {
+    SettingsPreview(page = SettingsPage.Language, fontSize = FontSizeOption.Normal)
+}
+
+@Preview(showBackground = true, locale = "en")
+@Composable
+private fun SettingsPreviewLanguageLocaleEn() {
+    SettingsPreview(page = SettingsPage.Language, fontSize = FontSizeOption.Normal)
 }

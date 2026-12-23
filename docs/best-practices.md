@@ -19,7 +19,8 @@ This guide collects everyday rules for working on XyPi so the app stays calm, pr
 
 ## Keep UI text and theme consistent
 
-- Put every user-facing text in `app/src/main/res/values/strings.xml`. The app UI is in Indonesian for now, even though the project guides are in English.
+- Put every user-facing text in `app/src/main/res/values/strings.xml` first: Indonesian is the last-resort fallback. Translations live in `values-<locale>/` and may only ship when complete and reviewed by a native speaker (see the [language inventory](i18n-inventory.md)). Add new strings to the Indonesian source first, then translate them in batches. Never translate `app_name`.
+- After touching strings or plurals, run `python3 tools/check_i18n.py .` and make it pass.
 - Use colors, sizes, spacing, and fonts from `ui/theme`. Do not hard-code new colors or sizes in a screen.
 - Reuse the existing cards, rows, and menus so screens look and feel the same.
 - Respect the user's font size choice. Check that text and buttons still fit at the largest size and at 200% system font scale.

@@ -13,7 +13,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/MAHMETT/XyPi?label=license" alt="License"></a>
 </p>
 
-**Status:** XyPi is in early public release. The current version is **v0.7.4**, and feedback is welcome.
+**Status:** XyPi is in early public release. The current published version is **v0.7.4**, and feedback is welcome. A language picker with a complete English draft is in development for the next release; it is not part of v0.7.4 yet and is waiting for a native-speaker review before it can ship.
 
 ## What is XyPi?
 
@@ -57,7 +57,7 @@ You can hide apps you do not want to see every day. Hidden apps are left out of 
 
 ### Screen time at a glance
 
-The Screen time page shows your usage totals, a 7-day chart, your most used apps, and how much time went to the apps you marked as distracting.
+The Screen time page shows your usage totals, a 7-day chart, your most used apps, and how much time went to the apps you marked as distracting. You can switch the range between the last 1, 3, 12, or 24 hours, yesterday, the last 7 days, or the last 30 days. The floating pill at the bottom of the app list opens Screen time, your hidden apps, and Settings.
 
 ### Easy to read
 
@@ -103,6 +103,7 @@ You can change these choices at any time in XyPi Settings:
 - **Letter rail:** Move it to the left or right side of the screen.
 - **Search bar:** Turn the search bar on or off.
 - **Font size:** Choose Small, Normal, Large, or Very Large.
+- **Language (in development, not in v0.7.4):** Follow the system language, or pick Indonesian or English on Android 13 and newer. Older Android versions follow the device language. Languages without a finished translation fall back to Indonesian.
 - **App limits:** Choose which apps pause before opening.
 - **Hidden apps:** See or change which apps are kept out of the main list.
 - **Permissions and service:** Check optional permissions and turn the time service on or off.
@@ -117,7 +118,7 @@ The first public release is **v0.7.4**. Release notes for every version are in [
 
 - Android 8.0 or newer.
 - A phone. XyPi is designed for phones only for now.
-- App language: the app screens are in Indonesian for now. These guides are in English.
+- App language in v0.7.4: Indonesian. The next release adds a language picker with English (once its native review is done); these guides are in English either way.
 
 ## Frequently asked questions
 
@@ -143,7 +144,7 @@ Yes. Android lets you choose another default home app at any time in your phone 
 XyPi is designed for phones only for now.
 
 **Why are the app screens in Indonesian?**
-The app screens are in Indonesian for now. The project guides and release notes are in English.
+In v0.7.4 the app screens are in Indonesian. A complete English draft exists in development and can only ship after a native-speaker review, so the next release may switch your screens to English if your phone uses English. The project guides and release notes are in English either way.
 
 ## Guides
 
@@ -156,6 +157,9 @@ These short guides explain how the project is run:
 | [Release rules](docs/release-rules.md) | How to prepare, check, and publish a new version on GitHub. |
 | [Tag rules](docs/tag-rules.md) | How version numbers like v0.7.4 work and when each number changes. |
 | [Best practices](docs/best-practices.md) | Everyday habits for keeping XyPi calm, private, and easy to use. |
+| [Language inventory](docs/i18n-inventory.md) | Which app languages can ship, and the review each one still needs. |
+| [Performance notes](docs/performa.md) | Measured speed and size numbers from a mid-range phone (in Indonesian). |
+| [Release notes for the store](docs/rilis.md) | Play Console declarations, privacy text, and signing steps (in Indonesian). |
 
 ## Contributing
 

@@ -13,6 +13,7 @@ import android.content.IntentFilter
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -57,6 +58,10 @@ class LimitService : Service() {
     private var settings: UserAppSettings = UserAppSettings()
 
     @Volatile
+    private var notificationTextRes: Int = R.string.limit_notification_text
+    private var lastLocaleTag: String = ""
+
+    @Volatile
     private var sessions: SessionSnapshot = SessionSnapshot()
 
     @Volatile
@@ -73,6 +78,7 @@ class LimitService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        lastLocaleTag = resources.configuration.locales[0].toLanguageTag()
         preferencesRepository = AppPreferencesRepository(this)
         sessionRepository = SessionRepository(this)
         defaultDialerPackage = ExemptPackages.defaultDialerPackage(this)
@@ -148,7 +154,6 @@ class LimitService : Service() {
             }
 
             var permissionMissing: Boolean? = null
-            var notifiedText: Int? = R.string.limit_notification_text
             var screenOff = false
             var lastForeground: String? = null
             var shownSessionForPackage: String? = null
@@ -157,8 +162,8 @@ class LimitService : Service() {
             var pollCount = 0
 
             fun notifyIfChanged(textRes: Int) {
-                if (notifiedText != textRes) {
-                    notifiedText = textRes
+                if (notificationTextRes != textRes) {
+                    notificationTextRes = textRes
                     notify(textRes)
                 }
             }
@@ -345,6 +350,14 @@ class LimitService : Service() {
 
     private fun exemptPackage(pkg: String): Boolean =
         ExemptPackages.isExempt(pkg, packageName, defaultDialerPackage)
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val localeTag = newConfig.locales[0].toLanguageTag()
+        if (localeTag == lastLocaleTag) return
+        lastLocaleTag = localeTag
+        notify(notificationTextRes)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {

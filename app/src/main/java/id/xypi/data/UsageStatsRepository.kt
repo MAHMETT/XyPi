@@ -51,16 +51,21 @@ enum class UsageRange {
     Last30Days,
 }
 
+data class DurationParts(
+    val hours: Long,
+    val minutes: Long,
+)
+
 object UsageStatsLogic {
     const val EVENT_RESUMED = 1 // UsageEvents.Event.ACTIVITY_RESUMED
     const val EVENT_PAUSED_OR_STOPPED = 2 // UsageEvents.Event.ACTIVITY_PAUSED (ACTIVITY_STOPPED=23 dipetakan di query)
 
-    fun formatDuration(totalSeconds: Long): String {
+    fun durationParts(totalSeconds: Long): DurationParts {
         val seconds = totalSeconds.coerceAtLeast(0)
-        if (seconds < 3600) return "${seconds / 60} menit"
-        val hours = seconds / 3600
-        val minutes = (seconds % 3600) / 60
-        return if (minutes == 0L) "$hours jam" else "$hours jam $minutes menit"
+        return DurationParts(
+            hours = seconds / 3600,
+            minutes = (seconds % 3600) / 60,
+        )
     }
 
     fun disturbingPercent(disturbingSeconds: Long, totalSeconds: Long): Int {
