@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -138,6 +140,27 @@ private fun SettingsContent(
     modifier: Modifier = Modifier,
 ) {
     key(page) {
+        if (page == SettingsPage.Limits) {
+            // Daftar panjang: satu LazyColumn (header ikut item pertama) agar hanya baris terlihat yang disusun.
+            XypiScaffold(modifier = modifier, scrollable = false) {
+                LimitsPage(
+                    header = {
+                        BackHeader(
+                            title = stringResource(pageTitleRes(page)),
+                            onBack = { onPageChange(SettingsPage.Menu) },
+                        )
+                        Spacer(Modifier.height(Space.sm))
+                    },
+                    loadState = loadState,
+                    apps = apps,
+                    disturbingKeys = disturbingKeys,
+                    customLabels = customLabels,
+                    onToggleLimitActive = onToggleLimitActive,
+                    onRetryLoadApps = onRetryLoadApps,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
         XypiScaffold(modifier = modifier) {
             BackHeader(
                 title = stringResource(pageTitleRes(page)),
@@ -176,14 +199,7 @@ private fun SettingsContent(
                     onNotificationsPermissionClick = onNotificationsPermissionClick,
                 )
 
-                SettingsPage.Limits -> LimitsPage(
-                    loadState = loadState,
-                    apps = apps,
-                    disturbingKeys = disturbingKeys,
-                    customLabels = customLabels,
-                    onToggleLimitActive = onToggleLimitActive,
-                    onRetryLoadApps = onRetryLoadApps,
-                )
+                SettingsPage.Limits -> Unit
 
                 SettingsPage.Rail -> RailPage(
                     railSide = railSide,
@@ -201,6 +217,7 @@ private fun SettingsContent(
                     onUnhide = onUnhide,
                 )
             }
+        }
         }
     }
 }
@@ -345,42 +362,61 @@ private fun PermissionsPage(
 
 @Composable
 private fun LimitsPage(
+    header: @Composable () -> Unit,
     loadState: AppLoadState,
     apps: List<AppEntry>,
     disturbingKeys: Set<String>,
     customLabels: Map<String, String>,
     onToggleLimitActive: (AppEntry) -> Unit,
     onRetryLoadApps: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    NoteText(
-        text = stringResource(R.string.settings_limits_intro),
-        modifier = Modifier.padding(bottom = Space.xs),
-    )
-    when (loadState) {
-        AppLoadState.Loading -> StateMessage(
-            text = stringResource(R.string.common_loading_apps),
-        )
-
-        AppLoadState.Failed -> StateMessage(
-            text = stringResource(R.string.common_load_failed_apps),
-            actionLabel = stringResource(R.string.common_retry),
-            onAction = onRetryLoadApps,
-        )
-
-        is AppLoadState.Loaded -> if (apps.isEmpty()) {
-            NoteText(text = stringResource(R.string.drawer_empty))
-        } else {
-            apps.forEach { entry ->
-                val active = entry.identityKey() in disturbingKeys
-                TextRow(
-                    label = AppListLogic.displayLabel(entry, customLabels),
-                    labelStyle = MaterialTheme.typography.headlineSmall,
-                    statusText = stringResource(
-                        if (active) R.string.status_active else R.string.status_inactive,
-                    ),
-                    statusActive = active,
-                    onClick = { onToggleLimitActive(entry) },
+    LazyColumn(modifier = modifier.fillMaxWidth()) {
+        item(contentType = "header") {
+            Column {
+                header()
+                NoteText(
+                    text = stringResource(R.string.settings_limits_intro),
+                    modifier = Modifier.padding(bottom = Space.xs),
                 )
+            }
+        }
+        when (loadState) {
+            AppLoadState.Loading -> item(contentType = "message") {
+                StateMessage(text = stringResource(R.string.common_loading_apps))
+            }
+
+            AppLoadState.Failed -> item(contentType = "message") {
+                StateMessage(
+                    text = stringResource(R.string.common_load_failed_apps),
+                    actionLabel = stringResource(R.string.common_retry),
+                    onAction = onRetryLoadApps,
+                )
+            }
+
+            is AppLoadState.Loaded -> {
+                if (apps.isEmpty()) {
+                    item(contentType = "message") {
+                        NoteText(text = stringResource(R.string.drawer_empty))
+                    }
+                } else {
+                    items(
+                        items = apps,
+                        key = { it.identityKey() },
+                        contentType = { "app" },
+                    ) { entry ->
+                        val active = entry.identityKey() in disturbingKeys
+                        TextRow(
+                            label = AppListLogic.displayLabel(entry, customLabels),
+                            labelStyle = MaterialTheme.typography.headlineSmall,
+                            statusText = stringResource(
+                                if (active) R.string.status_active else R.string.status_inactive,
+                            ),
+                            statusActive = active,
+                            onClick = { onToggleLimitActive(entry) },
+                        )
+                    }
+                }
             }
         }
     }
