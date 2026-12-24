@@ -30,18 +30,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import id.xypi.R
+import id.xypi.data.SessionDurationLogic
 import id.xypi.ui.components.SheetActionRow
 import id.xypi.ui.components.XypiAlertCard
 import id.xypi.ui.components.XypiTextField
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
-
-internal object SessionDurationLogic {
-    val PRESETS = listOf(15, 30, 60)
-
-    fun customMinutesOrNull(text: String): Int? =
-        text.trim().toIntOrNull()?.takeIf { it in 1..120 }
-}
 
 @Composable
 internal fun ModalScrim(
@@ -101,7 +95,7 @@ fun PauseScreen(
             content = {
                 Text(
                     text = stringResource(R.string.pause_session_body),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),

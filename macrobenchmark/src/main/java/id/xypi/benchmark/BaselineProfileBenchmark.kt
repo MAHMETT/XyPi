@@ -21,6 +21,7 @@ class BaselineProfileBenchmark {
         maxIterations = 10,
         stableIterations = 3,
     ) {
+        pinTargetLocaleToIndonesian(device)
         startActivityAndWait(launchIntent())
         skipOnboardingIfShown()
 
@@ -31,9 +32,11 @@ class BaselineProfileBenchmark {
         device.swipe(x, bottom, x, top, 20)
         device.swipe(x, top, x, bottom, 20)
 
-        val rail = onElement(timeoutMs = 15_000) {
-            contentDescription?.toString() == RAIL_CONTENT_DESCRIPTION
-        }
+        val rail = requireNotNull(
+            onElementOrNull(timeoutMs = 15_000) {
+                contentDescription?.toString() == RAIL_CONTENT_DESCRIPTION
+            },
+        ) { "locale pin failed / expected Indonesian UI: letter rail" }
         val bounds = rail.visibleBounds
         val railX = bounds.centerX()
         val upper = bounds.top + (bounds.height() * 0.25f).toInt()
@@ -41,8 +44,16 @@ class BaselineProfileBenchmark {
         device.drag(railX, upper, railX, lower, 30)
         device.drag(railX, lower, railX, upper, 30)
 
-        onElement(timeoutMs = 10_000) { contentDescription?.toString() == "Pengaturan" }.click()
-        onElement(timeoutMs = 10_000) { text?.toString() == "Batas aplikasi" }.click()
+        requireNotNull(
+            onElementOrNull(timeoutMs = 10_000) {
+                contentDescription?.toString() == "Pengaturan"
+            },
+        ) { "locale pin failed / expected Indonesian UI: Settings button" }.click()
+        requireNotNull(
+            onElementOrNull(timeoutMs = 10_000) {
+                text?.toString() == "Batas aplikasi"
+            },
+        ) { "locale pin failed / expected Indonesian UI: App limits row" }.click()
         device.swipe(x, bottom, x, top, 20)
         device.swipe(x, top, x, bottom, 20)
     }

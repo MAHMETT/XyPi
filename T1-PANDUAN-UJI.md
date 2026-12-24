@@ -1,5 +1,7 @@
 # Panduan Uji T1 — Risiko Batas Waktu (24 jam)
 
+> **Status (23 Des 2026): dokumen historis/prototipe.** T1 selesai sebagai prototipe dan mekanismenya sudah berevolusi menjadi penegakan sesi saat ini (PRD F3/F4): tidak ada lagi prototipe overlay 60 detik, panel bawah "Mulai uji", atau notifikasi "Uji T1 batas waktu berjalan". Skenario ketahanan di bawah (keterandalan 24 jam, buka dari notifikasi/Recents, reboot, baterai) masih berguna sebagai daftar cek uji sesi di 2 merek, tetapi label UI dan langkah preparasinya merujuk UI lama dan harus disesuaikan sebelum dipakai. Uji 24 jam di 2 merek ini masih terbuka di `TASKS.md` (T1).
+
 Prototipe menguji satu hal: **apakah pembacaan `UsageStatsManager` + foreground service + overlay cukup andal di HP nyata**, termasuk saat aplikasi dibuka dari notifikasi/Recents dan saat HP idle semalaman. Perilaku prototipe:
 
 - Service berjalan dengan notifikasi menetap “Uji T1 batas waktu berjalan” (ada tombol **Berhenti** di notifikasi).

@@ -1,8 +1,11 @@
 package id.xypi.ui.settings
 
+import android.app.LocaleManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.LocaleList
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,6 +27,8 @@ import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
+import id.xypi.data.gated
+import id.xypi.data.hasUsageAccessPermission
 import id.xypi.limit.LimitService
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.theme.XypiFontScaleProvider
@@ -41,6 +46,7 @@ class SettingsActivity : ComponentActivity() {
                 onDispose { preferences.close() }
             }
             val settings by preferences.settings.collectAsState()
+            val settingsLoaded by preferences.isSettingsLoaded.collectAsState()
 
             XypiFontScaleProvider(settings.fontSize) {
             XypiTheme {
@@ -53,12 +59,14 @@ class SettingsActivity : ComponentActivity() {
                 var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
                 var notificationsGranted by remember { mutableStateOf(hasNotificationPermission()) }
                 var serviceRunning by remember { mutableStateOf(LimitService.isRunning) }
+                var selectedLanguageTag by remember { mutableStateOf(currentLanguageTag(context)) }
 
                 fun refresh() {
                     usageGranted = hasUsageAccessPermission()
                     overlayGranted = Settings.canDrawOverlays(context)
                     notificationsGranted = hasNotificationPermission()
                     serviceRunning = LimitService.isRunning
+                    selectedLanguageTag = currentLanguageTag(context)
                 }
 
                 DisposableEffect(lifecycleOwner) {
@@ -73,13 +81,11 @@ class SettingsActivity : ComponentActivity() {
                     ActivityResultContracts.RequestPermission(),
                 ) { refresh() }
 
-                val appsForUi = (loadState as? AppLoadState.Loaded)?.apps ?: emptyList()
+                val uiLoadState = loadState.gated(settingsLoaded)
+                val appsForUi = (uiLoadState as? AppLoadState.Loaded)?.apps ?: emptyList()
                 val hiddenKeys = settings.hiddenKeys
                 val visibleApps = remember(appsForUi, hiddenKeys) {
                     AppListLogic.visibleApps(appsForUi, hiddenKeys)
-                }
-                val hiddenApps = remember(appsForUi, hiddenKeys) {
-                    appsForUi.filter { it.identityKey() in hiddenKeys }
                 }
 
                 SettingsScreen(
@@ -90,7 +96,6 @@ class SettingsActivity : ComponentActivity() {
                     apps = visibleApps,
                     allApps = appsForUi,
                     hiddenKeys = hiddenKeys,
-                    hiddenCount = hiddenApps.size,
                     disturbingKeys = settings.disturbingKeys,
                     railSide = if (settings.railSide == "left") {
                         AlphabetRailSide.Left
@@ -98,6 +103,8 @@ class SettingsActivity : ComponentActivity() {
                         AlphabetRailSide.Right
                     },
                     fontSize = settings.fontSize,
+                    languageOptions = LANGUAGE_OPTIONS,
+                    selectedLanguageTag = selectedLanguageTag,
                     customLabels = settings.customLabels,
                     onUsagePermissionClick = { openUsageAccessSettings() },
                     onOverlayPermissionClick = { openOverlaySettings() },
@@ -138,6 +145,10 @@ class SettingsActivity : ComponentActivity() {
                     onFontSizeChange = { option ->
                         lifecycleScope.launch { preferences.setFontSizeOption(option) }
                     },
+                    onLanguageChange = { tag ->
+                        setAppLanguage(context, tag)
+                        selectedLanguageTag = currentLanguageTag(context)
+                    },
                     onBack = { finish() },
                     showSearchBar = settings.showSearchBar,
                     onToggleSearchBar = {
@@ -145,11 +156,30 @@ class SettingsActivity : ComponentActivity() {
                             preferences.setShowSearchBar(!settings.showSearchBar)
                         }
                     },
-                    loadState = loadState,
+                    loadState = uiLoadState,
                     onRetryLoadApps = { appRepository.retryLoad() },
                 )
             }
             }
         }
+    }
+}
+
+private fun currentLanguageTag(context: Context): String? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+    val localeManager = context.getSystemService(LocaleManager::class.java) ?: return null
+    val locales = localeManager.applicationLocales
+    if (locales.isEmpty) return null
+    val locale = locales[0] ?: return null
+    return canonicalLanguageTag(locale.toLanguageTag())
+}
+
+private fun setAppLanguage(context: Context, tag: String?) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val localeManager = context.getSystemService(LocaleManager::class.java) ?: return
+    localeManager.applicationLocales = if (tag == null) {
+        LocaleList.getEmptyLocaleList()
+    } else {
+        LocaleList.forLanguageTags(canonicalLanguageTag(tag))
     }
 }

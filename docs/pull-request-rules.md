@@ -15,7 +15,7 @@ This guide explains what to include in a pull request for XyPi and how to make a
 - [ ] Lint, unit tests, and the debug build pass: `./gradlew lint testDebugUnitTest assembleDebug`.
 - [ ] The pull request is small and focused on one topic.
 - [ ] There are no unrelated changes, formatting noise, or leftover debug code.
-- [ ] User-facing text is in the app's string resources, follows the existing tone, and is written in Indonesian as the app UI is today.
+- [ ] User-facing text is in the app's string resources: new strings go to the Indonesian source (`values/strings.xml`) first, translations follow the [language inventory](i18n-inventory.md) admission rules, and `python3 tools/check_i18n.py .` passes when strings or plurals changed.
 - [ ] The new code follows the project's best practices, including theme colors, font sizes, and privacy rules.
 - [ ] No new library or Android permission was added without maintainer approval.
 - [ ] No secrets, signing keys, or local machine files are included.

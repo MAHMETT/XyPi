@@ -1,6 +1,28 @@
 # Changelog
 
-This changelog is written for everyone, not only developers. It records what changed in each public release of XyPi.
+This changelog is written for everyone, not only developers. It records what changed in each public release of XyPi. Work that is done but not published yet sits under **Unreleased** at the top and is not part of any download until a version number is assigned to it.
+
+## Unreleased
+
+## v0.8.1 - 2026-12-24
+
+### Search and design
+
+- The Limits and Hidden apps pages in Settings now have a search field, matching the app drawer and the Language page.
+- The letter rail's active letter is now a filled circle, and the floating pill at the bottom of the drawer has a refreshed look.
+
+### Under the hood
+
+- Code cleanup only: dead code from the old daily-limit system removed, shared helpers deduplicated, and large files split per component and per page. No behavior change and no new permissions.
+- The benchmark build is now minified like the release build, so the downloadable APK is much smaller than before (about 1.6 MB instead of 9.5 MB).
+
+## v0.8.0 - 2026-12-23
+
+### Language
+
+- A new **Language** page in Settings lets you follow your phone's language or choose the app language yourself. Choosing a language by hand is available on Android 13 and newer; older versions follow the phone's language.
+- Indonesian stays the fallback language. English is included in this release as a first draft and will be improved after native-speaker review.
+- Duration labels such as "1 hour" and "3 days" now use the correct wording for each language, and the time-limit notification follows the language you picked.
 
 ## v0.7.4 - 2026-12-23
 
@@ -33,4 +55,4 @@ XyPi v0.7.4 is the first public release. It brings a calm, text-only home screen
 - XyPi uses a dark, calm grouped layout that is easy on the eyes.
 - The app uses the Atkinson Hyperlegible font and offers four text sizes, from Small to Very Large.
 
-**Language note:** The app screens are in Indonesian for now. This changelog and the project guides are in English.
+**Language note:** In v0.7.4 the app screens are in Indonesian. English is finished as a draft but waits for a native-speaker review before it can ship (see Unreleased above). This changelog and the project guides are in English.

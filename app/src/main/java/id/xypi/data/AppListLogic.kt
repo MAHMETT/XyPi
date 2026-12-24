@@ -50,13 +50,4 @@ object AppListLogic {
                 entry.packageName.lowercase(Locale.ROOT).contains(needle)
         }
     }
-
-    fun searchApps(
-        apps: List<AppEntry>,
-        query: String,
-        customLabels: Map<String, String>,
-    ): List<AppEntry> {
-        if (query.trim().isEmpty()) return apps
-        return filterApps(sortedApps(apps), query, customLabels)
-    }
 }

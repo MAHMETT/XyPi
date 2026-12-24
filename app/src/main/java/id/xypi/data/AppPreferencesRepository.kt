@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -28,8 +27,6 @@ data class UserAppSettings(
     val hiddenKeys: Set<String> = emptySet(),
     val disturbingKeys: Set<String> = emptySet(),
     val customLabels: Map<String, String> = emptyMap(),
-    val pauseDurationSeconds: Int = 5,
-    val limits: Map<String, Int> = emptyMap(),
     val onboardingCompleted: Boolean = false,
     val railSide: String = "right",
     val fontSize: FontSizeOption = FontSizeOption.Normal,
@@ -46,8 +43,6 @@ class AppPreferencesRepository(context: Context) {
     private val hiddenKeysKey = stringSetPreferencesKey("hidden_keys")
     private val disturbingKeysKey = stringSetPreferencesKey("disturbing_keys")
     private val customLabelsKey = stringPreferencesKey("custom_labels")
-    private val pauseDurationSecondsKey = intPreferencesKey("pause_duration_seconds")
-    private val appLimitsKey = stringPreferencesKey("app_limits")
     private val onboardingCompletedKey = booleanPreferencesKey("onboarding_completed")
     private val railSideKey = stringPreferencesKey("rail_side")
     private val fontSizeKey = stringPreferencesKey("font_size")
@@ -69,10 +64,6 @@ class AppPreferencesRepository(context: Context) {
         hiddenKeys = this[hiddenKeysKey].orEmpty(),
         disturbingKeys = this[disturbingKeysKey].orEmpty(),
         customLabels = UserAppSettingsLogic.decodeCustomLabels(this[customLabelsKey].orEmpty()),
-        pauseDurationSeconds = UserAppSettingsLogic.normalizedPauseDuration(
-            this[pauseDurationSecondsKey] ?: 5,
-        ),
-        limits = UserAppSettingsLogic.decodeLimitMap(this[appLimitsKey].orEmpty()),
         onboardingCompleted = this[onboardingCompletedKey] ?: false,
         railSide = UserAppSettingsLogic.normalizedRailSide(this[railSideKey].orEmpty()),
         fontSize = FontSizeOption.fromStorageKey(this[fontSizeKey]),
@@ -122,24 +113,6 @@ class AppPreferencesRepository(context: Context) {
             val clean = UserAppSettingsLogic.sanitizedLabel(rawLabel)
             if (clean.isEmpty()) labels.remove(key) else labels[key] = clean
             prefs[customLabelsKey] = UserAppSettingsLogic.encodeCustomLabels(labels)
-        }
-    }
-
-    suspend fun setPauseDurationSeconds(seconds: Int) {
-        appContext.dataStore.edit { prefs ->
-            prefs[pauseDurationSecondsKey] = UserAppSettingsLogic.normalizedPauseDuration(seconds)
-        }
-    }
-
-    suspend fun setLimitMinutes(packageName: String, minutes: Int?) {
-        appContext.dataStore.edit { prefs ->
-            val limits = UserAppSettingsLogic.decodeLimitMap(prefs[appLimitsKey].orEmpty()).toMutableMap()
-            if (minutes == null || minutes <= 0) {
-                limits.remove(packageName)
-            } else {
-                limits[packageName] = minutes.coerceIn(1, 1440)
-            }
-            prefs[appLimitsKey] = UserAppSettingsLogic.encodeLimitMap(limits)
         }
     }
 

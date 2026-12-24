@@ -71,60 +71,6 @@ class AppListLogicTest {
     }
 
     @Test
-    fun searchMatchesLabelCaseInsensitive() {
-        val apps = listOf(
-            entry("com.whatsapp", label = "WhatsApp"),
-            entry("com.drive", label = "Drive"),
-        )
-        val result = AppListLogic.searchApps(apps, "whats", emptyMap())
-        assertEquals(listOf("WhatsApp"), result.map { it.label })
-    }
-
-    @Test
-    fun searchMatchesPackageName() {
-        val apps = listOf(
-            entry("com.whatsapp", label = "WhatsApp"),
-            entry("com.drive", label = "Drive"),
-        )
-        val result = AppListLogic.searchApps(apps, "DRIVE", emptyMap())
-        assertEquals(listOf("Drive"), result.map { it.label })
-    }
-
-    @Test
-    fun searchMatchesCustomLabel() {
-        val apps = listOf(entry("com.a", label = "Original"))
-        val result = AppListLogic.searchApps(apps, "alias", mapOf("com.a/Main/UserHandle{0}" to "Alias"))
-        assertEquals(1, result.size)
-    }
-
-    @Test
-    fun searchNoMatchReturnsEmpty() {
-        val apps = listOf(entry("com.a", label = "Alpha"))
-        assertEquals(emptyList<AppEntry>(), AppListLogic.searchApps(apps, "zzz", emptyMap()))
-    }
-
-    @Test
-    fun searchKeepsAlphabeticalOrder() {
-        val apps = listOf(
-            entry("com.z", label = "Zeta"),
-            entry("com.a", label = "alpha"),
-            entry("com.m", label = "Middle"),
-        )
-        val result = AppListLogic.searchApps(apps, "a", emptyMap())
-        assertEquals(listOf("alpha", "Zeta"), result.map { it.label })
-    }
-
-    @Test
-    fun searchBlankQueryReturnsAllAsIs() {
-        val apps = listOf(
-            entry("com.z", label = "Zeta"),
-            entry("com.a", label = "Alpha"),
-        )
-        assertEquals(apps, AppListLogic.searchApps(apps, "   ", emptyMap()))
-        assertEquals(apps, AppListLogic.searchApps(apps, "", emptyMap()))
-    }
-
-    @Test
     fun sectionRankFavoritesThenHashThenLetters() {
         assertEquals(0, AppListLogic.sectionRank("★"))
         assertEquals(1, AppListLogic.sectionRank("#"))

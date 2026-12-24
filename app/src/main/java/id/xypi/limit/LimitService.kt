@@ -1,6 +1,5 @@
 package id.xypi.limit
 
-import android.app.AppOpsManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,8 +10,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.LauncherApps
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -29,6 +28,9 @@ import id.xypi.data.SessionLogic
 import id.xypi.data.SessionRepository
 import id.xypi.data.SessionSnapshot
 import id.xypi.data.UserAppSettings
+import id.xypi.data.UserAppSettingsLogic
+import id.xypi.data.hasUsageAccessPermission
+import id.xypi.data.resolveApplicationLabel
 import id.xypi.ui.pause.BlockOverlayActivity
 import id.xypi.ui.pause.PauseActivity
 import java.io.File
@@ -57,6 +59,10 @@ class LimitService : Service() {
     private var settings: UserAppSettings = UserAppSettings()
 
     @Volatile
+    private var notificationTextRes: Int = R.string.limit_notification_text
+    private var lastLocaleTag: String = ""
+
+    @Volatile
     private var sessions: SessionSnapshot = SessionSnapshot()
 
     @Volatile
@@ -73,6 +79,7 @@ class LimitService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        lastLocaleTag = resources.configuration.locales[0].toLanguageTag()
         preferencesRepository = AppPreferencesRepository(this)
         sessionRepository = SessionRepository(this)
         defaultDialerPackage = ExemptPackages.defaultDialerPackage(this)
@@ -148,7 +155,6 @@ class LimitService : Service() {
             }
 
             var permissionMissing: Boolean? = null
-            var notifiedText: Int? = R.string.limit_notification_text
             var screenOff = false
             var lastForeground: String? = null
             var shownSessionForPackage: String? = null
@@ -157,8 +163,8 @@ class LimitService : Service() {
             var pollCount = 0
 
             fun notifyIfChanged(textRes: Int) {
-                if (notifiedText != textRes) {
-                    notifiedText = textRes
+                if (notificationTextRes != textRes) {
+                    notificationTextRes = textRes
                     notify(textRes)
                 }
             }
@@ -192,7 +198,7 @@ class LimitService : Service() {
                 }
                 screenOff = false
 
-                if (!hasUsageAccess()) {
+                if (!hasUsageAccessPermission()) {
                     if (permissionMissing != true) {
                         appendLog(this@LimitService, "USAGE_PERMISSION_MISSING")
                         permissionMissing = true
@@ -290,11 +296,6 @@ class LimitService : Service() {
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                                     .putExtra(BlockOverlayActivity.EXTRA_PACKAGE_NAME, current)
                                     .putExtra(BlockOverlayActivity.EXTRA_APP_LABEL, label)
-                                val target = resolveTarget(current)
-                                if (target != null) {
-                                    intent.putExtra(PauseActivity.EXTRA_CLASS_NAME, target.first)
-                                    intent.putExtra(PauseActivity.EXTRA_PROFILE_KEY, target.second)
-                                }
                                 startActivity(intent)
                             } catch (e: Exception) {
                                 overlayBlockedFor = current
@@ -329,22 +330,30 @@ class LimitService : Service() {
         null
     }
 
-    private fun labelFor(pkg: String): String = labelCache.getOrPut(pkg) {
-        try {
-            packageManager.getApplicationLabel(
-                packageManager.getApplicationInfo(pkg, 0),
-            ).toString()
-        } catch (e: PackageManager.NameNotFoundException) {
-            pkg
-        }
+    private fun labelFor(pkg: String): String {
+        settings.customLabels.entries
+            .firstOrNull { it.key.startsWith("$pkg/") }
+            ?.let { return it.value }
+        labelCache[pkg]?.let { return it }
+        val resolved = resolveApplicationLabel(packageManager, pkg)
+        if (resolved != pkg) labelCache[pkg] = resolved
+        return resolved
     }
 
     // disturbingKeys disimpan sebagai identityKey ("pkg/class/profile"); di sini hanya package yang diketahui.
     private fun isDisturbing(pkg: String): Boolean =
-        settings.disturbingKeys.any { it == pkg || it.startsWith("$pkg/") }
+        pkg in UserAppSettingsLogic.disturbingPackageNames(settings.disturbingKeys)
 
     private fun exemptPackage(pkg: String): Boolean =
         ExemptPackages.isExempt(pkg, packageName, defaultDialerPackage)
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val localeTag = newConfig.locales[0].toLanguageTag()
+        if (localeTag == lastLocaleTag) return
+        lastLocaleTag = localeTag
+        notify(notificationTextRes)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -373,18 +382,6 @@ class LimitService : Service() {
                 "HEARTBEAT foreground=${foreground ?: "null"} usage=$usage",
             )
         }
-    }
-
-    private fun hasUsageAccess(): Boolean {
-        val appOps = getSystemService(AppOpsManager::class.java) ?: return false
-        val uid = Process.myUid()
-        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, packageName)
-        } else {
-            @Suppress("DEPRECATION")
-            appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, packageName)
-        }
-        return mode == AppOpsManager.MODE_ALLOWED
     }
 
     private fun readForeground(now: Long): Pair<String?, Boolean> {

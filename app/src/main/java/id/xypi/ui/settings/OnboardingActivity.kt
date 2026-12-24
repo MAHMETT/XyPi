@@ -1,6 +1,5 @@
 package id.xypi.ui.settings
 
-import android.app.AppOpsManager
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -8,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Process
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,6 +28,8 @@ import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
+import id.xypi.data.gated
+import id.xypi.data.hasUsageAccessPermission
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
@@ -45,6 +45,7 @@ class OnboardingActivity : ComponentActivity() {
                 onDispose { preferences.close() }
             }
             val settings by preferences.settings.collectAsState()
+            val settingsLoaded by preferences.isSettingsLoaded.collectAsState()
 
             XypiFontScaleProvider(settings.fontSize) {
             XypiTheme {
@@ -103,7 +104,8 @@ class OnboardingActivity : ComponentActivity() {
                     }
                 }
 
-                val appsForUi = (loadState as? AppLoadState.Loaded)?.apps ?: emptyList()
+                val uiLoadState = loadState.gated(settingsLoaded)
+                val appsForUi = (uiLoadState as? AppLoadState.Loaded)?.apps ?: emptyList()
                 val visibleApps = remember(appsForUi, settings.hiddenKeys) {
                     AppListLogic.visibleApps(appsForUi, settings.hiddenKeys)
                 }
@@ -131,7 +133,7 @@ class OnboardingActivity : ComponentActivity() {
                             finish()
                         }
                     },
-                    loadState = loadState,
+                    loadState = uiLoadState,
                     onRetryLoadApps = { appRepository.retryLoad() },
                 )
             }
@@ -148,18 +150,6 @@ class OnboardingActivity : ComponentActivity() {
         val resolved = packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
         return resolved?.activityInfo?.packageName == packageName
     }
-}
-
-internal fun Context.hasUsageAccessPermission(): Boolean {
-    val appOps = getSystemService(AppOpsManager::class.java) ?: return false
-    val uid = Process.myUid()
-    val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, packageName)
-    } else {
-        @Suppress("DEPRECATION")
-        appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, packageName)
-    }
-    return mode == AppOpsManager.MODE_ALLOWED
 }
 
 internal fun Context.hasNotificationPermission(): Boolean {

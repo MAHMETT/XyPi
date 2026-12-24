@@ -18,8 +18,9 @@ Dial: **ENERGY 1 / RHYTHM 2 / MOTION 2**. Tenang, tanpa dekorasi; kartu seragam 
 2. Kartu adalah pengelompokan, bukan tombol. Baris di dalamnya yang interaktif.
 3. Teks adalah antarmuka. Hierarki dari ukuran, bobot, jarak, dan warna peran. Tanpa emoji, badge dekoratif, atau angka dekoratif.
 4. Satu aksen interaktif: biru. Hijau hanya status switch aktif. Merah hanya error dan aksi destruktif. Tidak ada warna status dekoratif lain.
-5. Bahasa Indonesia netral, tidak menghakimi. Data tidak pernah keluar dari HP.
+5. Bahasa Indonesia netral, tidak menghakimi; copy non-Indonesia mengikuti nada yang sama. Data tidak pernah keluar dari HP.
 6. Target sentuh minimal 48 dp; margin halaman 20 dp.
+7. Nama bahasa ditampilkan sebagai endonim tanpa bendera atau ikon; locale RTL hanya dirilis setelah audit RTL layar utama.
 
 ## Warna (gelap saja)
 
@@ -35,13 +36,13 @@ Dial: **ENERGY 1 / RHYTHM 2 / MOTION 2**. Tenang, tanpa dekorasi; kartu seragam 
 | `Primary` | #1A6FD4 | isi tombol utama | Biru lebih gelap agar teks putih 4,92:1 |
 | `PrimaryPressed` | #155DB6 | tombol utama ditekan | Tetap 6,42:1 untuk teks putih |
 | `SwitchOn` | #2E9E4B | track switch aktif | #2ED259 dengan thumb putih hanya 2,00:1; digelapkan agar 3,44:1 |
-| `SwitchOff` | #6C6C70 | track switch mati, border field/pill/search | #3A393E di kartu hanya 1,49:1; dinaikkan agar 3,25:1 |
+| `SwitchOff` | #6C6C70 | track switch mati, border field/search | #3A393E di kartu hanya 1,49:1; dinaikkan agar 3,25:1 |
 | `Error` | #FF453A | error validasi dan aksi destruktif | Merah status iOS; 4,99:1 di kartu |
-| `FieldFill` | #2C2C2E | isi field teks di dialog | Memisahkan field dari kartu; dibatasi outline |
+| `FieldFill` | #2C2C2E | isi field teks di dialog, latar pill melayang | Memisahkan field dari kartu (dibatasi outline) dan pill dari latar tanpa garis dekoratif |
 | `Placeholder` | #AEAEB2 | placeholder field dan teks field nonaktif | #8E8E93 di #2C2C2E hanya 4,27:1 |
 | `Focus` | #FFFFFF | outline fokus 2 dp | 17,01:1 di kartu |
 
-**Pengecualian dekoratif yang terdokumentasi:** `Card` terhadap `Bg` 1,23:1 dan `Separator` terhadap `Card` 1,14:1. Keduanya bukan batas kontrol yang perlu dikenali; kartu dikenali dari area dan teksnya, pemisah hanya visual. Semua batas kontrol memakai `SwitchOff`, `Focus`, `Link`, atau `Error` dengan rasio minimal 3:1.
+**Pengecualian dekoratif yang terdokumentasi:** `Card` terhadap `Bg` 1,23:1, `Separator` terhadap `Card` 1,14:1, `FieldFill` terhadap `Bg` 1,51:1 dan `Card` 1,22:1 (latar pill melayang), dan `Ink` alpha 0,18 terhadap `FieldFill` 1,79:1 (pemisah pill). Semua rasio dekoratif itu bukan batas kontrol yang perlu dikenali; kartu dan pill dikenali dari area, ikon, dan teksnya; ikon pill `Ink` di atas `FieldFill` 13,94:1. Semua batas kontrol memakai `SwitchOff`, `Focus`, `Link`, atau `Error` dengan rasio minimal 3:1.
 
 **Penyimpangan sadar dari nilai iOS terukur:** `Link` #0A84FF menjadi #2A91FF, `Primary` memakai #1A6FD4, `SwitchOn` #2ED259 menjadi #2E9E4B, dan `SwitchOff` #3A393E menjadi #6C6C70. Semua karena pasangan teks/thumb asli gagal ambang kontras.
 
@@ -64,6 +65,9 @@ Tidak ada dynamic color Android. Tidak ada token terang.
 | Body Onboarding | `bodyLarge` | 16 / 24 | 400 |
 | Tombol utama | `titleLarge` | 22 / 28 | 600 |
 | Input dan placeholder | `bodyLarge` | 16 / 24 | 400 |
+| Total Statistik | `headlineMedium` | 28 / 36 | 600 |
+| Label hari tren | `labelSmall` | 12 / 16 | 600 |
+| Persen gauge | `headlineSmall` | 20 / 28 | 600 |
 | Rel huruf kompak | `labelMedium` | 10 / 14 | 600 |
 
 Nama aplikasi panjang dipotong elipsis satu baris. Label pengaturan boleh dua baris. Judul bar halaman maksimal dua baris dengan ellipsis dan teks penuh tetap dibaca TalkBack; judul dialog membungkus.
@@ -128,6 +132,7 @@ Pengaturan (Menu)
 | | Kolom pencarian      ( on )  | |
 | | Posisi rel huruf       Kanan >| |
 | | Ukuran font            Normal>| |
+| | Bahasa                 Otomatis>| |
 | +------------------------------+ |
 +----------------------------------+
 ```
@@ -144,19 +149,20 @@ Kartu memakai inset 20 dp di sisi tanpa rel; di sisi rel, daftar memakai gutter 
 - **CheckRow:** centang biru `Link` di kanan saat terpilih, tanpa membalik warna baris. Peran `Checkbox` untuk multi-pilih dan `RadioButton` di dalam `selectableGroup` untuk pilihan tunggal. Status: terpilih, tidak terpilih, pressed, fokus, disabled.
 - **ActionRow:** baris aplikasi tanpa chevron; nama 1 baris elipsis; pressed `CardPressed`; mendukung tekan lama dengan label aksesibilitas ("Menu aplikasi").
 - **SheetActionRow:** aksi penuh di tengah, tinggi minimal 48 dp, pemisah hairline; normal `Link`, utama SemiBold, destructive `Error`, disabled `Secondary`.
-- **SearchField:** kapsul `Card` radius 10 dp, border `SwitchOff` 1 dp, fokus putih 2 dp. Ikon cari kiri dekoratif, placeholder `Placeholder`, tombol hapus 48 dp hanya saat teks terisi. Field sendiri stateless. Di drawer, parent menyimpan holder state mentah (`rememberSaveable`) tetapi tidak membacanya; `DrawerSearchBar` memegang nilai mentah dan menunda emit 120 ms ke `appliedQuery`, sehingga ketikan tidak me-recompose daftar. Fokus dan IME diatur `DrawerSearchBar`; rail disembunyikan saat query diterapkan tidak kosong.
+- **SearchField:** kapsul `Card` radius 10 dp, border `SwitchOff` 1 dp, fokus putih 2 dp. Ikon cari kiri dekoratif, placeholder `Placeholder`, tombol hapus 48 dp hanya saat teks terisi. Field sendiri stateless. Pencarian aplikasi memakai komponen reusable `DebouncedSearchField` (drawer, Batas aplikasi, Aplikasi tersembunyi di Pengaturan): nilai mentah `rememberSaveable` dipegang komponen dan tidak dibaca parent; emit ke parent ditunda 120 ms ke query terapan, sehingga ketikan tidak me-recompose daftar. Fokus, Back (hapus fokus), dan IME diatur `DebouncedSearchField`; rail disembunyikan saat query terapan drawer tidak kosong. Pencarian di halaman Bahasa memakai komponen yang sama (120 ms).
 - **XypiTextField:** label terlihat di atas; kotak `FieldFill` dengan outline `Secondary`; fokus `Link` 2 dp; error `Error` 2 dp. Teks error/helper selalu di bawah kotak pada permukaan induk, tidak pernah di atas `FieldFill`. Placeholder dan teks disabled memakai `Placeholder`. Di Pause, label "Kustom" dan helper "Menit (1-120)" memakai komponen ini; error menggantikan helper saat input tidak valid.
 - **PageHeader:** satu bar tanpa kartu atau divider: slot kiri 48 dp berisi ikon chevron `Link` dengan contentDescription "Kembali" (atau `Spacer` 48 dp bila tanpa tombol kembali, misalnya langkah 0 Onboarding), judul `titleMedium` SemiBold `Ink` di tengah maksimal 2 baris dengan ellipsis dan `semantics { heading() }`, slot kanan `Spacer` 48 dp. Helper dan progress berada di bawah bar. Scaffold memakai `topMargin` default 8 dp di bawah `safeDrawing`; tidak ada judul halaman besar terpisah atau back link berlabel.
 - **XypiAlertCard dan XypiDialog:** `XypiAlertCard` adalah kartu alert `Card` radius 14 dp, lebar maksimum 320 dp, judul `headlineSmall` di tengah, konten dapat digulir, `imePadding`, aksi `SheetActionRow`. `XypiDialog` membungkusnya dalam `Dialog` dan dipakai Rename serta HiddenNoLock. Pause dan Block tidak memakai `Dialog`: keduanya merender `XypiAlertCard` langsung di window Activity translucent lewat `ModalScrim` (latar `scrim` alpha 0,54, tap scrim memanggil batal/keluar, `BackHandler` yang sama, kartu menelan tap, padding `safeDrawing` dan IME). Tidak ada animasi masuk khusus.
 - **Sheet:** `ModalBottomSheet` berlatar `Card`, sudut atas 10 dp, grabber `SwitchOff`. Hidden sheet memakai judul `headlineSmall` `Ink` di tengah, baris `ActionRow` langsung di permukaan (sudut baris tetap persegi karena sheet adalah kartunya), dan empty satu baris terpusat. Context menu memakai header nama aplikasi `headlineSmall` SemiBold `Ink` di tengah maksimal 2 baris; urutan aksi netral Favorit, Ganti nama, Tandai/Hapus pengganggu, Info aplikasi (Normal, `Link`); jarak 8 dp; Sembunyikan (`Error`, destructive); jarak 8 dp; Batal (SemiBold, `Link`, memanggil `onDismiss`). Daftar dapat digulir; alasan favorit penuh tampil sebagai footer di bawah baris Favorit.
-- **Pill melayang:** kapsul `Card` dengan border 1 dp `SwitchOff`, ikon `Ink`, divider `Separator`, pressed `CardPressed`, radius `pill`. Ciut/melebar 120 ms dengan fade dan lebar; tombol nonaktif selama transisi. Tombol panah adalah simpul yang sama saat ciut dan melebar.
+- **Pill melayang:** kapsul `FieldFill` tanpa border (alasan: kontrol melayang ala iOS tanpa garis dekoratif; ikon `Ink` 13,94:1), ikon `Ink` (batang grafik mini bersudut membulat penuh), divider `Ink` alpha 0,18 (dekoratif), pressed `Ink` alpha 0,10 di atas `FieldFill` (umpan balik sesaat, 1,37:1, bersama ripple), fokus `Focus` 2 dp. Radius `pill`. Ciut/melebar 120 ms dengan fade dan lebar; tombol nonaktif selama transisi. Tombol panah adalah simpul yang sama saat ciut dan melebar.
 - **Rel huruf:** lihat bagian khusus. Pengaturan posisi rel ada di menu Pengaturan sebagai dropdown inline "Kanan / Kiri"; tidak ada halaman rel terpisah.
-- **Stats:** kartu ringkasan rentang + total; kartu tren 7 hari; kartu aplikasi teratas dengan donut + legenda; kartu pengganggu dengan gauge + legenda. Semua grafik grayscale, tanpa aksen biru/hijau. Gauge memakai `Column` lebar 180 dp: Canvas 100 dp lalu persen dan label di bawahnya, sehingga tinggi kartu mengikuti teks dan tidak terpotong pada font 200%.
+- **Stats:** kartu ringkasan rentang + total; kartu tren 7 hari; kartu aplikasi teratas dengan donut + legenda; kartu pengganggu dengan gauge + legenda. Semua grafik grayscale, tanpa aksen biru/hijau. Gauge memakai `Column` lebar 180 dp: Canvas 100 dp lalu persen dan label di bawahnya, sehingga tinggi kartu mengikuti teks dan tidak terpotong pada font 200%. Dropdown rentang memakai `ChoiceDropdownMenuItem` dengan pilihan 1 jam, 3 jam, 12 jam, 24 jam terakhir, kemarin, 7 hari, 30 hari; label durasi memakai plural locale (`duration_hours`/`duration_minutes`), bukan gabungan string manual.
+- **Halaman Bahasa:** baris "Bahasa" di menu Pengaturan (ValueRow, Tampilan) membuka halaman berisi `SearchField`, opsi "Ikuti bahasa sistem" (`RadioButton` dalam `selectableGroup`), lalu satu `CheckRow`/`RadioButton` per bahasa yang diadmit dengan nama endonim tanpa bendera atau ikon. Di bawah API 33 baris "Bahasa" nonaktif disertai footer penjelasan bahwa xypi mengikuti bahasa perangkat. Locale yang belum didukung jatuh ke fallback Indonesia; daftar opsi harus sama dengan folder `values-*` yang dirilis (status `admitted` di `docs/i18n-inventory.md`).
 
 ## Rel huruf
 
 - Huruf hanya untuk seksi yang ada. Favorite adalah entri paling atas dengan simbol bintang.
-- Saat idle semua huruf `Secondary` tanpa alpha tambahan. Saat aktif, huruf aktif putih dengan lingkaran; huruf lain tetap `Secondary`.
+- Saat idle semua huruf `Secondary` tanpa alpha tambahan. Saat aktif, lingkaran `Ink` penuh dengan huruf aktif `Bg` (alasan: penanda aktif solid ala iOS, kontras 21:1); huruf lain tetap `Secondary`.
 - Area sentuh selebar 48 dp dan lebih tinggi dari kelompok huruf; tinggi mengikuti batas induk. Tinggi baris dihitung dari line height (`max(20 dp, lineHeight)`) lalu dibatasi tinggi yang tersedia dikurangi padding sentuh atas-bawah. Bila dibatasi, ukuran glyph dan lingkaran mengecil proporsional agar tidak tumpang tindih.
 - **Caveat font 200%:** pada layar pendek dengan 28 huruf, glyph rel tidak bisa tetap 200% tanpa menggulir atau mengecil. Implementasi membatasi glyph pada tinggi tersedia; ini disengaja dan perlu uji perangkat.
 - Seret: gelombang dan lengkungan mengikuti jari, geser ke dalam maksimal 44 dp, ujung atas/bawah tetap memilih huruf pertama/terakhir, lingkaran mengikuti jari dan tidak terpotong tepi.
@@ -203,7 +209,8 @@ Kartu memakai inset 20 dp di sisi tanpa rel; di sisi rel, daftar memakai gutter 
 | Jeda habis | Waktu (aplikasi) habis., Sesi untuk aplikasi ini sudah berakhir., Keluar, Perpanjang |
 | Ganti nama | Ganti nama, Nama tampilan, Kosongkan untuk memakai nama asli., Simpan, Batal |
 | Onboarding | Langkah x dari 4, Jadikan xypi launcher default, Sudah default, Pilih favorit, Tandai pengganggu, Semua aplikasi, Lewati, Lanjut, Selesai |
-| Larangan copy | Tidak boleh ada em dash di teks UI. |
+| Bahasa | Bahasa, Otomatis, Ikuti bahasa sistem, Cari bahasa, Hapus pencarian, Tidak ada bahasa yang cocok., Bahasa yang belum didukung memakai bahasa Indonesia., Pilihan bahasa manual tersedia di Android 13 ke atas. Di versi lebih lama, xypi mengikuti bahasa perangkat. |
+| Larangan copy | Tidak boleh ada em dash di teks UI, kecuali locale reviewer menetapkannya lewat konvensi. |
 
 ## Checklist UI
 
@@ -218,8 +225,9 @@ Kartu memakai inset 20 dp di sisi tanpa rel; di sisi rel, daftar memakai gutter 
 - [ ] Posisi rel huruf adalah dropdown inline di menu Pengaturan; TalkBack mengumumkan nilai, tombol, dan aksi buka/tutup; tidak ada halaman rel terpisah.
 - [ ] Context sheet: urutan dan emphasis sesuai; Sembunyikan merah destructive; Batal memanggil dismiss; footer favorit penuh hanya saat aksi favorit disabled; dapat digulir pada font 200%.
 - [ ] Empty hidden sheet satu baris terpusat dan empty drawer terpusat; tidak ada copy dua baris.
-- [ ] Search: ketikan cepat hanya memicu satu pembaruan daftar setelah 120 ms; query mentah tidak me-recompose daftar; hasil kosong menampilkan pesan.
+- [ ] Search (drawer, Batas aplikasi, Aplikasi tersembunyi, Bahasa): ketikan cepat hanya memicu satu pembaruan daftar setelah 120 ms; query mentah tidak me-recompose daftar; state loading, gagal, daftar kosong, dan hasil kosong menampilkan pesan; hapus dan Back menangani fokus.
+- [ ] Bahasa: opsi hanya locale `admitted`; nama endonim tanpa bendera; baris nonaktif + footer penjelasan di bawah API 33; pencarian bahasa terdebounce 120 ms dan menormalkan diakritik; TalkBack mengumumkan pilihan terpilih.
 - [ ] Modal Pause/Block tampil langsung di window Activity translucent; tap scrim dan Back memanggil callback yang sama; perilaku sesi mengikuti bagian Sesi dan modal.
-- [ ] Kontras terverifikasi: `Ink/Card` 17,01; `Secondary/Card` 5,22; `Secondary/Bg` 6,44; `Link/Card` 5,34; `Link/CardPressed` 4,86; `Link/Bg` 6,59; `Ink/Primary` 4,92; `Ink/PrimaryPressed` 6,42; `Ink/SwitchOn` 3,44; `SwitchOn/Card` 4,95; `Ink/SwitchOff` 5,23; `SwitchOff/Card` 3,25; `SwitchOff/Bg` 4,02; `Error/Card` 4,99; `Placeholder/FieldFill` 6,30; `Secondary/FieldFill` 4,27 untuk outline; `Focus/Card` 17,01.
-- [ ] `Card/Bg` 1,23 dan `Separator/Card` 1,14 dicatat sebagai dekoratif, bukan batas kontrol.
+- [ ] Kontras terverifikasi: `Ink/Card` 17,01; `Secondary/Card` 5,22; `Secondary/Bg` 6,44; `Link/Card` 5,34; `Link/CardPressed` 4,86; `Link/Bg` 6,59; `Ink/Primary` 4,92; `Ink/PrimaryPressed` 6,42; `Ink/SwitchOn` 3,44; `SwitchOn/Card` 4,95; `Ink/SwitchOff` 5,23; `SwitchOff/Card` 3,25; `SwitchOff/Bg` 4,02; `Error/Card` 4,99; `Placeholder/FieldFill` 6,30; `Placeholder/Card` 7,69; `Secondary/FieldFill` 4,27 untuk outline; `Ink/FieldFill` 13,94; `Bg/Ink` 21,00 untuk huruf rel aktif; `Focus/Card` 17,01.
+- [ ] `Card/Bg` 1,23, `Separator/Card` 1,14, `FieldFill/Bg` 1,51, `FieldFill/Card` 1,22, dan pemisah pill `Ink` 18%/FieldFill 1,79 dicatat sebagai dekoratif, bukan batas kontrol.
 - [ ] Diperiksa manual di HP: TalkBack, keyboard/IME, font 200%, animasi sistem 0, dan layar pendek untuk rel.

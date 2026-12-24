@@ -33,6 +33,8 @@ import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.data.SessionLogic
 import id.xypi.data.SessionRepository
+import id.xypi.data.UserAppSettingsLogic
+import id.xypi.data.gated
 import id.xypi.limit.ExemptPackages
 import id.xypi.limit.LimitService
 import id.xypi.ui.drawer.AlphabetRailSide
@@ -107,7 +109,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val customLabels = settings.customLabels
-                val appsForUi = (loadState as? AppLoadState.Loaded)?.apps ?: emptyList()
+                val disturbingPackages = remember(settings.disturbingKeys) {
+                    UserAppSettingsLogic.disturbingPackageNames(settings.disturbingKeys)
+                }
+                val uiLoadState = loadState.gated(settingsLoaded)
+                val appsForUi = (uiLoadState as? AppLoadState.Loaded)?.apps ?: emptyList()
                 val visibleApps = remember(appsForUi, settings) {
                     AppListLogic.visibleApps(appsForUi, settings.hiddenKeys)
                 }
@@ -117,7 +123,7 @@ class MainActivity : ComponentActivity() {
                 val favorites = remember(appsForUi, settings) {
                     settings.favoriteKeys
                         .mapNotNull { key -> visibleApps.find { it.identityKey() == key } }
-                        .take(7)
+                        .take(AppPreferencesRepository.MAX_FAVORITES)
                 }
                 val scope = rememberCoroutineScope()
                 var menuEntry by remember { mutableStateOf<AppEntry?>(null) }
@@ -134,7 +140,7 @@ class MainActivity : ComponentActivity() {
                         context.packageName,
                         defaultDialerPackage,
                     )
-                    val isDisturbing = entry.identityKey() in settings.disturbingKeys
+                    val isDisturbing = entry.packageName in disturbingPackages
                     if (!snapshot.loaded && (!isDisturbing || isExempt)) return
                     lastOpenEntryElapsedMs = tapElapsedMs
 
@@ -187,7 +193,7 @@ class MainActivity : ComponentActivity() {
                         favorites = favorites,
                         hiddenApps = hiddenApps,
                         customLabels = customLabels,
-                        loadState = loadState,
+                        loadState = uiLoadState,
                         onRetryLoadApps = { appRepository.retryLoad() },
                         onAppClick = { openEntry(it) },
                         onAppLongPress = { menuEntry = it },
@@ -212,7 +218,7 @@ class MainActivity : ComponentActivity() {
                             isFavorite = isFavorite,
                             favoriteActionEnabled = isFavorite ||
                                 settings.favoriteKeys.size < AppPreferencesRepository.MAX_FAVORITES,
-                            isDisturbing = entry.identityKey() in settings.disturbingKeys,
+                            isDisturbing = entry.packageName in disturbingPackages,
                             onToggleFavorite = {
                                 scope.launch { preferences.toggleFavorite(entry) }
                                 menuEntry = null

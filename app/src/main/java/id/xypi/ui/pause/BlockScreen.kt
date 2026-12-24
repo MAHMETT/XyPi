@@ -27,7 +27,7 @@ fun BlockScreen(
             content = {
                 Text(
                     text = stringResource(R.string.session_expired_body),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),

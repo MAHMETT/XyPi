@@ -51,6 +51,25 @@ class AppLoadStateLogicTest {
     }
 
     @Test
+    fun oneEmptyProfileAmongMultipleIsPartial() {
+        val apps = listOf(entry("com.a", "Alpha"))
+        val result = AppLoadLogic.reduce(
+            listOf(
+                Result.success(emptyList()),
+                Result.success(apps),
+            ),
+        ) as AppLoadState.Loaded
+        assertEquals(apps, result.apps)
+        assertTrue(result.partialFailure)
+    }
+
+    @Test
+    fun singleEmptyProfileIsLoadedNonPartial() {
+        val result = AppLoadLogic.reduce(listOf(Result.success(emptyList())))
+        assertEquals(AppLoadState.Loaded(emptyList(), partialFailure = false), result)
+    }
+
+    @Test
     fun preservesInputOrderWithoutSorting() {
         val first = listOf(entry("com.z", "Zeta"), entry("com.m", "Middle"))
         val second = listOf(entry("com.a", "Alpha"))

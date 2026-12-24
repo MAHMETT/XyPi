@@ -71,28 +71,6 @@ class AppPreferencesLogicTest {
     }
 
     @Test
-    fun normalizedPauseDurationKeepsValidValues() {
-        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(5))
-        assertEquals(10, UserAppSettingsLogic.normalizedPauseDuration(10))
-        assertEquals(20, UserAppSettingsLogic.normalizedPauseDuration(20))
-    }
-
-    @Test
-    fun normalizedPauseDurationFallsBackToFive() {
-        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(7))
-        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(0))
-        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(-5))
-        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(60))
-    }
-
-    @Test
-    fun limitMapRoundTrip() {
-        val map = mapOf("com.a" to 15, "com.b" to 1440)
-        assertEquals(map, UserAppSettingsLogic.decodeLimitMap(UserAppSettingsLogic.encodeLimitMap(map)))
-        assertEquals(emptyMap<String, Int>(), UserAppSettingsLogic.decodeLimitMap(""))
-    }
-
-    @Test
     fun normalizedRailSideOnlyAcceptsExactLeft() {
         assertEquals("left", UserAppSettingsLogic.normalizedRailSide("left"))
         assertEquals("right", UserAppSettingsLogic.normalizedRailSide("right"))
@@ -109,11 +87,23 @@ class AppPreferencesLogicTest {
     }
 
     @Test
-    fun decodeLimitMapIgnoresBrokenAndInvalidLines() {
-        val encoded = "rusak\ntanpa-tab\ncom.a\t30\ncom.b\tbukan-angka\ncom.c\t0\ncom.d\t-5\ncom.e\t1441\n\t10\ncom.f\t60"
-        assertEquals(
-            mapOf("com.a" to 30, "com.f" to 60),
-            UserAppSettingsLogic.decodeLimitMap(encoded),
+    fun packageOfKeyTakesSegmentBeforeSlash() {
+        assertEquals("com.a", UserAppSettingsLogic.packageOfKey("com.a/Main/UserHandle{0}"))
+        assertEquals("com.a", UserAppSettingsLogic.packageOfKey("com.a"))
+        assertEquals("", UserAppSettingsLogic.packageOfKey(""))
+    }
+
+    @Test
+    fun disturbingPackageNamesDedupesPackagesAcrossProfiles() {
+        val keys = setOf(
+            "com.a/Main/UserHandle{0}",
+            "com.a/Main/UserHandle{10}",
+            "com.b/Main/UserHandle{0}",
         )
+        assertEquals(
+            setOf("com.a", "com.b"),
+            UserAppSettingsLogic.disturbingPackageNames(keys),
+        )
+        assertEquals(emptySet<String>(), UserAppSettingsLogic.disturbingPackageNames(emptySet()))
     }
 }

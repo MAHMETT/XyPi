@@ -5,53 +5,31 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Density
 import id.xypi.R
 import id.xypi.data.AppEntry
-import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.FontSizeOption
-import id.xypi.ui.components.CheckRow
-import id.xypi.ui.components.ChoiceDropdownMenuItem
-import id.xypi.ui.components.GroupedCard
+import id.xypi.data.UserAppSettingsLogic
 import id.xypi.ui.components.HiddenNoLockDialog
 import id.xypi.ui.components.PageHeader
 import id.xypi.ui.components.SectionFooter
-import id.xypi.ui.components.SectionHeader
-import id.xypi.ui.components.StateMessage
-import id.xypi.ui.components.SwitchRow
-import id.xypi.ui.components.ValueRow
-import id.xypi.ui.components.XypiDropdownMenu
 import id.xypi.ui.components.XypiScaffold
-import id.xypi.ui.components.groupedRowShape
 import id.xypi.ui.components.rememberHiddenGate
 import id.xypi.ui.drawer.AlphabetRailSide
-import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 
-private enum class SettingsPage { Menu, Permissions, Limits, FontSize, Hidden }
+internal enum class SettingsPage { Menu, Permissions, Limits, FontSize, Hidden, Language }
 
 @Composable
 fun SettingsScreen(
@@ -62,10 +40,11 @@ fun SettingsScreen(
     apps: List<AppEntry>,
     allApps: List<AppEntry>,
     hiddenKeys: Set<String>,
-    hiddenCount: Int,
     disturbingKeys: Set<String>,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
+    languageOptions: List<LanguageOption>,
+    selectedLanguageTag: String?,
     customLabels: Map<String, String>,
     onUsagePermissionClick: () -> Unit,
     onOverlayPermissionClick: () -> Unit,
@@ -75,6 +54,7 @@ fun SettingsScreen(
     onSetHidden: (AppEntry, Boolean) -> Unit,
     onRailSideChange: (AlphabetRailSide) -> Unit,
     onFontSizeChange: (FontSizeOption) -> Unit,
+    onLanguageChange: (String?) -> Unit,
     onBack: () -> Unit,
     showSearchBar: Boolean,
     onToggleSearchBar: () -> Unit,
@@ -82,7 +62,7 @@ fun SettingsScreen(
     onRetryLoadApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var page by remember { mutableStateOf(SettingsPage.Menu) }
+    var page by rememberSaveable { mutableStateOf(SettingsPage.Menu) }
 
     BackHandler(enabled = page != SettingsPage.Menu) {
         page = SettingsPage.Menu
@@ -98,10 +78,11 @@ fun SettingsScreen(
         apps = apps,
         allApps = allApps,
         hiddenKeys = hiddenKeys,
-        hiddenCount = hiddenCount,
         disturbingKeys = disturbingKeys,
         railSide = railSide,
         fontSize = fontSize,
+        languageOptions = languageOptions,
+        selectedLanguageTag = selectedLanguageTag,
         customLabels = customLabels,
         onUsagePermissionClick = onUsagePermissionClick,
         onOverlayPermissionClick = onOverlayPermissionClick,
@@ -111,6 +92,7 @@ fun SettingsScreen(
         onSetHidden = onSetHidden,
         onRailSideChange = onRailSideChange,
         onFontSizeChange = onFontSizeChange,
+        onLanguageChange = onLanguageChange,
         onBack = onBack,
         showSearchBar = showSearchBar,
         onToggleSearchBar = onToggleSearchBar,
@@ -131,10 +113,11 @@ private fun SettingsContent(
     apps: List<AppEntry>,
     allApps: List<AppEntry>,
     hiddenKeys: Set<String>,
-    hiddenCount: Int,
     disturbingKeys: Set<String>,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
+    languageOptions: List<LanguageOption>,
+    selectedLanguageTag: String?,
     customLabels: Map<String, String>,
     onUsagePermissionClick: () -> Unit,
     onOverlayPermissionClick: () -> Unit,
@@ -144,6 +127,7 @@ private fun SettingsContent(
     onSetHidden: (AppEntry, Boolean) -> Unit,
     onRailSideChange: (AlphabetRailSide) -> Unit,
     onFontSizeChange: (FontSizeOption) -> Unit,
+    onLanguageChange: (String?) -> Unit,
     onBack: () -> Unit,
     showSearchBar: Boolean,
     onToggleSearchBar: () -> Unit,
@@ -152,40 +136,62 @@ private fun SettingsContent(
     modifier: Modifier = Modifier,
 ) {
     var showNoLockDialog by remember { mutableStateOf(false) }
+    val disturbingPackages = remember(disturbingKeys) {
+        UserAppSettingsLogic.disturbingPackageNames(disturbingKeys)
+    }
     val triggerHiddenGate = rememberHiddenGate(
         onOpen = { onPageChange(SettingsPage.Hidden) },
         onNoLock = { showNoLockDialog = true },
     )
     key(page) {
-        if (page == SettingsPage.Limits || page == SettingsPage.Hidden) {
+        if (page == SettingsPage.Limits ||
+            page == SettingsPage.Hidden ||
+            page == SettingsPage.Language
+        ) {
             // Daftar panjang: satu LazyColumn (header ikut item pertama) agar hanya baris terlihat yang disusun.
             XypiScaffold(modifier = modifier, scrollable = false) {
                 val title = stringResource(pageTitleRes(page))
                 val onSubpageBack: () -> Unit = { onPageChange(SettingsPage.Menu) }
-                if (page == SettingsPage.Limits) {
-                    LimitsPage(
+                when (page) {
+                    SettingsPage.Limits -> AppTogglePage(
                         title = title,
                         onBack = onSubpageBack,
                         helperText = stringResource(R.string.settings_limits_intro),
                         loadState = loadState,
                         apps = apps,
-                        disturbingKeys = disturbingKeys,
                         customLabels = customLabels,
-                        onToggleLimitActive = onToggleLimitActive,
+                        checked = { entry -> entry.packageName in disturbingPackages },
+                        checkedStateTextRes = R.string.status_active,
+                        uncheckedStateTextRes = R.string.status_inactive,
+                        emptyText = stringResource(R.string.drawer_empty),
+                        onToggle = { entry, _ -> onToggleLimitActive(entry) },
                         onRetryLoadApps = onRetryLoadApps,
                         modifier = Modifier.weight(1f),
                     )
-                } else {
-                    HiddenPage(
+
+                    SettingsPage.Hidden -> AppTogglePage(
                         title = title,
                         onBack = onSubpageBack,
                         helperText = stringResource(R.string.settings_hidden_intro),
                         loadState = loadState,
-                        allApps = allApps,
-                        hiddenKeys = hiddenKeys,
+                        apps = allApps,
                         customLabels = customLabels,
-                        onSetHidden = onSetHidden,
+                        checked = { entry -> entry.identityKey() in hiddenKeys },
+                        checkedStateTextRes = R.string.status_hidden,
+                        uncheckedStateTextRes = R.string.status_visible,
+                        emptyText = stringResource(R.string.drawer_empty),
+                        onToggle = { entry, hidden -> onSetHidden(entry, hidden) },
                         onRetryLoadApps = onRetryLoadApps,
+                        modifier = Modifier.weight(1f),
+                        emptyCentered = true,
+                    )
+
+                    else -> LanguagePage(
+                        title = title,
+                        onBack = onSubpageBack,
+                        languageOptions = languageOptions,
+                        selectedLanguageTag = selectedLanguageTag,
+                        onLanguageChange = onLanguageChange,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -214,10 +220,11 @@ private fun SettingsContent(
                         usageGranted = usageGranted,
                         overlayGranted = overlayGranted,
                         notificationsGranted = notificationsGranted,
-                        limitsCount = disturbingKeys.size,
-                        hiddenCount = hiddenCount,
+                        limitsCount = apps.count { it.packageName in disturbingPackages },
                         railSide = railSide,
                         fontSize = fontSize,
+                        languageOptions = languageOptions,
+                        selectedLanguageTag = selectedLanguageTag,
                         showSearchBar = showSearchBar,
                         onPageChange = onPageChange,
                         onHiddenClick = triggerHiddenGate,
@@ -244,6 +251,8 @@ private fun SettingsContent(
                     )
 
                     SettingsPage.Hidden -> Unit
+
+                    SettingsPage.Language -> Unit
                 }
             }
         }
@@ -259,10 +268,11 @@ private fun pageTitleRes(page: SettingsPage): Int = when (page) {
     SettingsPage.Limits -> R.string.settings_limits_title
     SettingsPage.FontSize -> R.string.settings_menu_font_size
     SettingsPage.Hidden -> R.string.settings_hidden_title
+    SettingsPage.Language -> R.string.language_title
 }
 
 @Composable
-private fun SettingsHeader(
+internal fun SettingsHeader(
     title: String,
     onBack: () -> Unit,
     supportingText: String? = null,
@@ -278,386 +288,6 @@ private fun SettingsHeader(
 }
 
 @Composable
-private fun MenuPage(
-    usageGranted: Boolean,
-    overlayGranted: Boolean,
-    notificationsGranted: Boolean,
-    limitsCount: Int,
-    hiddenCount: Int,
-    railSide: AlphabetRailSide,
-    fontSize: FontSizeOption,
-    showSearchBar: Boolean,
-    onPageChange: (SettingsPage) -> Unit,
-    onHiddenClick: () -> Unit,
-    onToggleSearchBar: () -> Unit,
-    onRailSideChange: (AlphabetRailSide) -> Unit,
-) {
-    var railExpanded by remember { mutableStateOf(false) }
-    val activePermissions = listOf(usageGranted, overlayGranted, notificationsGranted).count { it }
-    SectionHeader(text = stringResource(R.string.settings_section_general))
-    Spacer(Modifier.height(Space.xs))
-    GroupedCard {
-        ValueRow(
-            label = stringResource(R.string.settings_permissions_title),
-            value = stringResource(R.string.settings_permissions_summary, activePermissions),
-            onClick = { onPageChange(SettingsPage.Permissions) },
-            showDivider = true,
-        )
-        ValueRow(
-            label = stringResource(R.string.settings_limits_title),
-            value = stringResource(R.string.settings_limits_count, limitsCount),
-            onClick = { onPageChange(SettingsPage.Limits) },
-            showDivider = true,
-        )
-        ValueRow(
-            label = stringResource(R.string.settings_hidden_title),
-            value = stringResource(R.string.settings_limits_count, hiddenCount),
-            onClick = onHiddenClick,
-        )
-    }
-    Spacer(Modifier.height(Space.lg))
-    SectionHeader(text = stringResource(R.string.settings_section_appearance))
-    Spacer(Modifier.height(Space.xs))
-    GroupedCard {
-        SwitchRow(
-            label = stringResource(R.string.settings_search_bar),
-            checked = showSearchBar,
-            onCheckedChange = { onToggleSearchBar() },
-            stateDescriptionText = stringResource(
-                if (showSearchBar) R.string.status_active else R.string.status_inactive,
-            ),
-            showDivider = true,
-        )
-        ValueRow(
-            label = stringResource(R.string.settings_rail_title),
-            value = stringResource(
-                if (railSide == AlphabetRailSide.Right) {
-                    R.string.settings_rail_right
-                } else {
-                    R.string.settings_rail_left
-                },
-            ),
-            onClick = { railExpanded = !railExpanded },
-            expanded = railExpanded,
-            showDivider = true,
-            dropdownMenu = {
-                XypiDropdownMenu(
-                    expanded = railExpanded,
-                    onDismissRequest = { railExpanded = false },
-                ) {
-                    ChoiceDropdownMenuItem(
-                        text = stringResource(R.string.settings_rail_right),
-                        selected = railSide == AlphabetRailSide.Right,
-                        onClick = {
-                            railExpanded = false
-                            onRailSideChange(AlphabetRailSide.Right)
-                        },
-                    )
-                    ChoiceDropdownMenuItem(
-                        text = stringResource(R.string.settings_rail_left),
-                        selected = railSide == AlphabetRailSide.Left,
-                        onClick = {
-                            railExpanded = false
-                            onRailSideChange(AlphabetRailSide.Left)
-                        },
-                    )
-                }
-            },
-        )
-        ValueRow(
-            label = stringResource(R.string.settings_menu_font_size),
-            value = fontSizeLabel(fontSize),
-            onClick = { onPageChange(SettingsPage.FontSize) },
-        )
-    }
-}
-
-@Composable
-private fun PermissionsPage(
-    serviceRunning: Boolean,
-    usageGranted: Boolean,
-    overlayGranted: Boolean,
-    notificationsGranted: Boolean,
-    onToggleServiceClick: () -> Unit,
-    onUsagePermissionClick: () -> Unit,
-    onOverlayPermissionClick: () -> Unit,
-    onNotificationsPermissionClick: () -> Unit,
-) {
-    SectionHeader(text = stringResource(R.string.settings_section_service))
-    Spacer(Modifier.height(Space.xs))
-    GroupedCard {
-        SwitchRow(
-            label = stringResource(R.string.settings_service_title),
-            checked = serviceRunning,
-            onCheckedChange = { onToggleServiceClick() },
-            stateDescriptionText = stringResource(
-                if (serviceRunning) R.string.status_active else R.string.status_inactive,
-            ),
-        )
-    }
-    if (!serviceRunning) {
-        Spacer(Modifier.height(Space.xs))
-        SectionFooter(text = stringResource(R.string.settings_service_inactive))
-    }
-    Spacer(Modifier.height(Space.lg))
-    SectionHeader(text = stringResource(R.string.settings_section_permissions))
-    Spacer(Modifier.height(Space.xs))
-    GroupedCard {
-        ValueRow(
-            label = stringResource(R.string.settings_usage_permission),
-            value = permissionStatus(usageGranted),
-            onClick = onUsagePermissionClick,
-            showDivider = true,
-        )
-        ValueRow(
-            label = stringResource(R.string.settings_overlay_permission),
-            value = permissionStatus(overlayGranted),
-            onClick = onOverlayPermissionClick,
-            showDivider = true,
-        )
-        ValueRow(
-            label = stringResource(R.string.settings_notifications_permission),
-            value = permissionStatus(notificationsGranted),
-            onClick = onNotificationsPermissionClick,
-        )
-    }
-    Spacer(Modifier.height(Space.xs))
-    SectionFooter(text = stringResource(R.string.t1_usage_rationale))
-    Spacer(Modifier.height(Space.xs))
-    SectionFooter(text = stringResource(R.string.t1_overlay_rationale))
-}
-
-@Composable
-private fun LimitsPage(
-    title: String,
-    onBack: () -> Unit,
-    helperText: String,
-    loadState: AppLoadState,
-    apps: List<AppEntry>,
-    disturbingKeys: Set<String>,
-    customLabels: Map<String, String>,
-    onToggleLimitActive: (AppEntry) -> Unit,
-    onRetryLoadApps: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LazyColumn(modifier = modifier.fillMaxWidth()) {
-        item(contentType = "header") {
-            SettingsHeader(
-                title = title,
-                onBack = onBack,
-                supportingText = helperText,
-            )
-        }
-        when (loadState) {
-            AppLoadState.Loading -> item(contentType = "message") {
-                StateMessage(text = stringResource(R.string.common_loading_apps))
-            }
-
-            AppLoadState.Failed -> item(contentType = "message") {
-                StateMessage(
-                    text = stringResource(R.string.common_load_failed_apps),
-                    actionLabel = stringResource(R.string.common_retry),
-                    onAction = onRetryLoadApps,
-                )
-            }
-
-            is AppLoadState.Loaded -> {
-                if (apps.isEmpty()) {
-                    item(contentType = "message") {
-                        StateMessage(text = stringResource(R.string.drawer_empty))
-                    }
-                } else {
-                    itemsIndexed(
-                        items = apps,
-                        key = { _, entry -> entry.identityKey() },
-                        contentType = { _, _ -> "app" },
-                    ) { index, entry ->
-                        val active = entry.identityKey() in disturbingKeys
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = groupedRowShape(index, apps.size),
-                            color = MaterialTheme.colorScheme.surface,
-                        ) {
-                            SwitchRow(
-                                label = AppListLogic.displayLabel(entry, customLabels),
-                                checked = active,
-                                onCheckedChange = { onToggleLimitActive(entry) },
-                                stateDescriptionText = stringResource(
-                                    if (active) R.string.status_active else R.string.status_inactive,
-                                ),
-                                labelMaxLines = 1,
-                                showDivider = index != apps.lastIndex,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FontSizePage(
-    fontSize: FontSizeOption,
-    onFontSizeChange: (FontSizeOption) -> Unit,
-) {
-    var selectedOption by remember(fontSize) { mutableStateOf(fontSize) }
-    GroupedCard(modifier = Modifier.selectableGroup()) {
-        FontSizeOption.entries.forEachIndexed { index, option ->
-            CheckRow(
-                label = fontSizeLabel(option),
-                selected = option == selectedOption,
-                onClick = {
-                    selectedOption = option
-                    onFontSizeChange(option)
-                },
-                role = Role.RadioButton,
-                showDivider = index != FontSizeOption.entries.lastIndex,
-            )
-        }
-    }
-    Spacer(Modifier.height(Space.lg))
-    SectionHeader(text = stringResource(R.string.settings_font_size_preview_title))
-    Spacer(Modifier.height(Space.xs))
-    val density = LocalDensity.current
-    CompositionLocalProvider(
-        LocalDensity provides Density(
-            density = density.density * (selectedOption.factor / fontSize.factor),
-            fontScale = density.fontScale,
-        ),
-    ) {
-        GroupedCard {
-            Column(modifier = Modifier.padding(Sizes.pageMargin)) {
-                Text(
-                    text = stringResource(R.string.settings_font_size_preview_app_name),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(Space.xs))
-                Text(
-                    text = stringResource(R.string.settings_font_size_preview_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(Space.xs))
-                Text(
-                    text = stringResource(R.string.settings_font_size_preview_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun HiddenPage(
-    title: String,
-    onBack: () -> Unit,
-    helperText: String,
-    loadState: AppLoadState,
-    allApps: List<AppEntry>,
-    hiddenKeys: Set<String>,
-    customLabels: Map<String, String>,
-    onSetHidden: (AppEntry, Boolean) -> Unit,
-    onRetryLoadApps: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LazyColumn(modifier = modifier.fillMaxWidth()) {
-        item(contentType = "header") {
-            SettingsHeader(
-                title = title,
-                onBack = onBack,
-                supportingText = helperText,
-            )
-        }
-        when (loadState) {
-            AppLoadState.Loading -> item(contentType = "message") {
-                StateMessage(text = stringResource(R.string.common_loading_apps))
-            }
-
-            AppLoadState.Failed -> item(contentType = "message") {
-                StateMessage(
-                    text = stringResource(R.string.common_load_failed_apps),
-                    actionLabel = stringResource(R.string.common_retry),
-                    onAction = onRetryLoadApps,
-                )
-            }
-
-            is AppLoadState.Loaded -> {
-                if (allApps.isEmpty()) {
-                    item(contentType = "message") {
-                        StateMessage(
-                            text = stringResource(R.string.drawer_empty),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = Sizes.pageMargin),
-                        )
-                    }
-                } else {
-                    itemsIndexed(
-                        items = allApps,
-                        key = { _, entry -> entry.identityKey() },
-                        contentType = { _, _ -> "app" },
-                    ) { index, entry ->
-                        val hidden = entry.identityKey() in hiddenKeys
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = groupedRowShape(index, allApps.size),
-                            color = MaterialTheme.colorScheme.surface,
-                        ) {
-                            SwitchRow(
-                                label = AppListLogic.displayLabel(entry, customLabels),
-                                checked = hidden,
-                                onCheckedChange = { checked -> onSetHidden(entry, checked) },
-                                stateDescriptionText = stringResource(
-                                    if (hidden) R.string.status_hidden else R.string.status_visible,
-                                ),
-                                labelMaxLines = 1,
-                                showDivider = index != allApps.lastIndex,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun permissionStatus(granted: Boolean): String =
-    stringResource(if (granted) R.string.status_active else R.string.status_inactive)
-
-@Composable
-private fun fontSizeLabel(option: FontSizeOption): String = stringResource(
-    when (option) {
-        FontSizeOption.Small -> R.string.font_size_small
-        FontSizeOption.Normal -> R.string.font_size_normal
-        FontSizeOption.Large -> R.string.font_size_large
-        FontSizeOption.ExtraLarge -> R.string.font_size_extra_large
-    },
-)
-
-private fun previewEntry(label: String) = AppEntry(
-    label = label,
-    packageName = "com.example.${label.lowercase().filter { it.isLetterOrDigit() }}",
-    className = "com.example.MainActivity",
-    profileKey = "personal",
-)
-
-private val PreviewApps = listOf(
-    previewEntry("Instagram"),
-    previewEntry("WhatsApp"),
-)
-
-private val PreviewAllApps = listOf(
-    previewEntry("Chrome"),
-    previewEntry("Instagram"),
-    previewEntry("WhatsApp"),
-)
-
-private val PreviewHiddenKeys = setOf(PreviewAllApps[0].identityKey())
-
-@Composable
 private fun SettingsPreviewContent(
     page: SettingsPage,
     fontSize: FontSizeOption,
@@ -670,14 +300,15 @@ private fun SettingsPreviewContent(
         overlayGranted = false,
         notificationsGranted = true,
         serviceRunning = true,
-        apps = PreviewApps,
-        allApps = PreviewAllApps,
+        apps = SettingsPreviewApps,
+        allApps = SettingsPreviewAllApps,
         hiddenKeys = PreviewHiddenKeys,
-        hiddenCount = PreviewHiddenKeys.size,
-        disturbingKeys = setOf(PreviewApps[0].identityKey()),
+        disturbingKeys = setOf(SettingsPreviewApps[0].identityKey()),
         railSide = AlphabetRailSide.Right,
         fontSize = fontSize,
-        customLabels = mapOf(PreviewApps[1].identityKey() to "WhatsApp Bisnis"),
+        languageOptions = LANGUAGE_OPTIONS,
+        selectedLanguageTag = null,
+        customLabels = mapOf(SettingsPreviewApps[1].identityKey() to "WhatsApp Bisnis"),
         onUsagePermissionClick = {},
         onOverlayPermissionClick = {},
         onNotificationsPermissionClick = {},
@@ -686,6 +317,7 @@ private fun SettingsPreviewContent(
         onSetHidden = { _, _ -> },
         onRailSideChange = {},
         onFontSizeChange = {},
+        onLanguageChange = {},
         onBack = {},
         showSearchBar = true,
         onToggleSearchBar = {},
@@ -695,94 +327,14 @@ private fun SettingsPreviewContent(
 }
 
 @Composable
-private fun SettingsPreview(
+internal fun SettingsPreview(
     page: SettingsPage,
     fontSize: FontSizeOption,
-    loadState: AppLoadState = AppLoadState.Loaded(PreviewApps),
+    loadState: AppLoadState = AppLoadState.Loaded(SettingsPreviewApps),
 ) {
     XypiFontScaleProvider(fontSize) {
         XypiTheme {
             SettingsPreviewContent(page = page, fontSize = fontSize, loadState = loadState)
         }
     }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SettingsPreviewMenuDark() {
-    SettingsPreview(page = SettingsPage.Menu, fontSize = FontSizeOption.Normal)
-}
-
-@Preview(showBackground = true, fontScale = 2f)
-@Composable
-private fun SettingsPreviewMenuLargeFont() {
-    SettingsPreview(page = SettingsPage.Menu, fontSize = FontSizeOption.Normal)
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SettingsPreviewPermissionsDark() {
-    SettingsPreview(page = SettingsPage.Permissions, fontSize = FontSizeOption.Normal)
-}
-
-@Preview(showBackground = true, fontScale = 2f)
-@Composable
-private fun SettingsPreviewPermissionsLargeFont() {
-    SettingsPreview(page = SettingsPage.Permissions, fontSize = FontSizeOption.Normal)
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SettingsPreviewLimitsDark() {
-    SettingsPreview(page = SettingsPage.Limits, fontSize = FontSizeOption.Normal)
-}
-
-@Preview(showBackground = true, fontScale = 2f)
-@Composable
-private fun SettingsPreviewLimitsLargeFont() {
-    SettingsPreview(page = SettingsPage.Limits, fontSize = FontSizeOption.Normal)
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SettingsPreviewLimitsFailed() {
-    SettingsPreview(
-        page = SettingsPage.Limits,
-        fontSize = FontSizeOption.Normal,
-        loadState = AppLoadState.Failed,
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SettingsPreviewFontSizeDark() {
-    SettingsPreview(page = SettingsPage.FontSize, fontSize = FontSizeOption.Large)
-}
-
-@Preview(showBackground = true, fontScale = 2f)
-@Composable
-private fun SettingsPreviewFontSizeLargeFont() {
-    SettingsPreview(page = SettingsPage.FontSize, fontSize = FontSizeOption.Large)
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SettingsPreviewHiddenDark() {
-    SettingsPreview(page = SettingsPage.Hidden, fontSize = FontSizeOption.Normal)
-}
-
-@Preview(showBackground = true, fontScale = 2f)
-@Composable
-private fun SettingsPreviewHiddenLargeFont() {
-    SettingsPreview(page = SettingsPage.Hidden, fontSize = FontSizeOption.Normal)
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun SettingsPreviewHiddenFailed() {
-    SettingsPreview(
-        page = SettingsPage.Hidden,
-        fontSize = FontSizeOption.Normal,
-        loadState = AppLoadState.Failed,
-    )
 }

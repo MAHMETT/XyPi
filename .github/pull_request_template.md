@@ -19,5 +19,5 @@ _List the exact commands you ran and whether they passed. Example: `./gradlew li
 - [ ] Build and checks pass (`./gradlew lint testDebugUnitTest assembleDebug`).
 - [ ] This pull request is small and focused on one topic.
 - [ ] No secrets, signing keys, or local machine files are included.
-- [ ] User-facing text follows the app's existing style and language.
+- [ ] User-facing text follows the app's existing style and language. New strings are added to the Indonesian source (`values/strings.xml`) first; translations follow `docs/i18n-inventory.md`, and `python3 tools/check_i18n.py .` passes if strings/plurals changed.
 - [ ] Screenshots are included for UI changes.

@@ -12,8 +12,8 @@ android {
         applicationId = "id.xypi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 74
-        versionName = "0.7.4"
+        versionCode = 81
+        versionName = "0.8.1"
     }
 
     compileOptions {
@@ -25,13 +25,12 @@ android {
         compose = true
     }
 
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("in", "en")
+    }
+
     buildTypes {
-        // Varian seperti rilis untuk Macrobenchmark: tanpa debuggable, ditandatangani debug agar bisa diinstall.
-        create("benchmark") {
-            initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
-            matchingFallbacks += listOf("release")
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -39,6 +38,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+        // Varian seperti rilis untuk Macrobenchmark: tanpa debuggable, ditandatangani debug agar bisa diinstall.
+        // Harus dibuat SETELAH release dikonfigurasi: initWith menyalin nilai saat ini,
+        // jadi benchmark ikut ter-minify. Kebalik urutan = benchmark tidak ter-minify (9,47 MB).
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
     }
 }

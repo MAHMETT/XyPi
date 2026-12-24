@@ -14,10 +14,16 @@ class AppListCacheTest {
     @Test
     fun roundTripPreservesEntries() {
         val apps = listOf(
-            AppEntry("com.b", "B", "Beta", "UserHandle{0}", isSystemApp = true),
+            AppEntry("com.b", "B", "Beta", "UserHandle{0}"),
             AppEntry("com.a", "A", "Alpha", "UserHandle{10}"),
         )
         assertEquals(apps, AppListCacheCodec.decode(AppListCacheCodec.encode(apps)))
+    }
+
+    @Test
+    fun decodesLegacyFiveColumnLine() {
+        val decoded = AppListCacheCodec.decode("com.b\tB\tUserHandle{0}\t1\tBeta")
+        assertEquals(listOf(AppEntry("com.b", "B", "Beta", "UserHandle{0}")), decoded)
     }
 
     @Test

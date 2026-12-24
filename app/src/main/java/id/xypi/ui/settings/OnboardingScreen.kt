@@ -21,15 +21,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +46,7 @@ import id.xypi.ui.components.CheckRow
 import id.xypi.ui.components.GroupedCard
 import id.xypi.ui.components.NoteText
 import id.xypi.ui.components.PageHeader
+import id.xypi.ui.components.PartialAppsBanner
 import id.xypi.ui.components.PrimaryAction
 import id.xypi.ui.components.SectionFooter
 import id.xypi.ui.components.SectionHeader
@@ -53,6 +55,7 @@ import id.xypi.ui.components.TextAction
 import id.xypi.ui.components.ValueRow
 import id.xypi.ui.components.XypiScaffold
 import id.xypi.ui.components.groupedRowShape
+import id.xypi.ui.components.previewEntry
 import id.xypi.ui.theme.Error
 import id.xypi.ui.theme.Ink
 import id.xypi.ui.theme.Link
@@ -223,7 +226,7 @@ internal fun OnboardingContent(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.dp)
+                .height(Sizes.stroke)
                 .background(Separator),
         )
         Spacer(Modifier.height(Space.sm))
@@ -373,6 +376,11 @@ private fun AppToggleStep(
                 }
 
                 is AppLoadState.Loaded -> {
+                    if (loadState.partialFailure) {
+                        item {
+                            PartialAppsBanner(onRetry = onRetryLoadApps)
+                        }
+                    }
                     if (apps.isEmpty()) {
                         item {
                             StateMessage(text = stringResource(R.string.drawer_empty))
@@ -389,21 +397,16 @@ private fun AppToggleStep(
                             key = { _, entry -> "all-" + entry.identityKey() },
                             contentType = { _, _ -> "app" },
                         ) { index, entry ->
-                            val active = entry.identityKey() in selectedKeys
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
+                            val entryKey = entry.identityKey()
+                            val active = entryKey in selectedKeys
+                            OnboardingAppRow(
+                                entry = entry,
+                                label = AppListLogic.displayLabel(entry, customLabels),
+                                selected = active,
                                 shape = groupedRowShape(index, apps.size),
-                                color = MaterialTheme.colorScheme.surface,
-                            ) {
-                                CheckRow(
-                                    label = AppListLogic.displayLabel(entry, customLabels),
-                                    selected = active,
-                                    onClick = { onToggle(entry) },
-                                    role = Role.Checkbox,
-                                    labelMaxLines = 1,
-                                    showDivider = index != apps.lastIndex,
-                                )
-                            }
+                                showDivider = index != apps.lastIndex,
+                                onToggle = onToggle,
+                            )
                         }
                     }
                 }
@@ -430,8 +433,27 @@ private fun AppToggleStep(
 }
 
 @Composable
-private fun onboardingPermissionStatus(granted: Boolean): String =
-    stringResource(if (granted) R.string.status_active else R.string.status_inactive)
+private fun OnboardingAppRow(
+    entry: AppEntry,
+    label: String,
+    selected: Boolean,
+    shape: Shape,
+    showDivider: Boolean,
+    onToggle: (AppEntry) -> Unit,
+) {
+    val latest by rememberUpdatedState(onToggle)
+    val stableOnToggle = remember(entry) { { latest(entry) } }
+    CheckRow(
+        label = label,
+        selected = selected,
+        onClick = stableOnToggle,
+        role = Role.Checkbox,
+        labelMaxLines = 1,
+        shape = shape,
+        containerColor = MaterialTheme.colorScheme.surface,
+        showDivider = showDivider,
+    )
+}
 
 @Composable
 private fun LimitsStep(
@@ -456,19 +478,19 @@ private fun LimitsStep(
         GroupedCard {
             ValueRow(
                 label = stringResource(R.string.settings_usage_permission),
-                value = onboardingPermissionStatus(usageGranted),
+                value = permissionStatus(usageGranted),
                 onClick = onUsageClick,
                 showDivider = true,
             )
             ValueRow(
                 label = stringResource(R.string.settings_overlay_permission),
-                value = onboardingPermissionStatus(overlayGranted),
+                value = permissionStatus(overlayGranted),
                 onClick = onOverlayClick,
                 showDivider = true,
             )
             ValueRow(
                 label = stringResource(R.string.settings_notifications_permission),
-                value = onboardingPermissionStatus(notificationsGranted),
+                value = permissionStatus(notificationsGranted),
                 onClick = onNotificationsClick,
             )
         }
@@ -485,13 +507,6 @@ private fun LimitsStep(
         )
     }
 }
-
-private fun previewEntry(label: String) = AppEntry(
-    label = label,
-    packageName = "com.example.${label.lowercase().filter { it.isLetterOrDigit() }}",
-    className = "com.example.MainActivity",
-    profileKey = "personal",
-)
 
 private val PreviewApps = listOf(
     previewEntry("WhatsApp"),

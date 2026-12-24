@@ -11,6 +11,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private fun startOfDayMillis(date: LocalDate, zone: ZoneId): Long =
+    date.atStartOfDay(zone).toInstant().toEpochMilli()
+
 data class AppUsageSummary(
     val packageName: String,
     val label: String,
@@ -51,16 +54,21 @@ enum class UsageRange {
     Last30Days,
 }
 
+data class DurationParts(
+    val hours: Long,
+    val minutes: Long,
+)
+
 object UsageStatsLogic {
     const val EVENT_RESUMED = 1 // UsageEvents.Event.ACTIVITY_RESUMED
     const val EVENT_PAUSED_OR_STOPPED = 2 // UsageEvents.Event.ACTIVITY_PAUSED (ACTIVITY_STOPPED=23 dipetakan di query)
 
-    fun formatDuration(totalSeconds: Long): String {
+    fun durationParts(totalSeconds: Long): DurationParts {
         val seconds = totalSeconds.coerceAtLeast(0)
-        if (seconds < 3600) return "${seconds / 60} menit"
-        val hours = seconds / 3600
-        val minutes = (seconds % 3600) / 60
-        return if (minutes == 0L) "$hours jam" else "$hours jam $minutes menit"
+        return DurationParts(
+            hours = seconds / 3600,
+            minutes = (seconds % 3600) / 60,
+        )
     }
 
     fun disturbingPercent(disturbingSeconds: Long, totalSeconds: Long): Int {
@@ -82,7 +90,7 @@ object UsageStatsLogic {
     }
 
     fun disturbingSeconds(entries: List<PackageSeconds>, disturbingPackages: Set<String>): Long {
-        val targets = disturbingPackages.map { it.substringBefore('/') }.toSet()
+        val targets = UserAppSettingsLogic.disturbingPackageNames(disturbingPackages)
         return entries.filter { it.packageName in targets }.sumOf { it.totalSeconds }
     }
 
@@ -177,8 +185,6 @@ object UsageStatsLogic {
         }
     }
 
-    private fun startOfDayMillis(date: LocalDate, zone: ZoneId): Long =
-        date.atStartOfDay(zone).toInstant().toEpochMilli()
 }
 
 class UsageStatsRepository(
@@ -192,6 +198,7 @@ class UsageStatsRepository(
     suspend fun loadSummary(
         range: UsageRange,
         disturbingPackages: Set<String>,
+        customLabels: Map<String, String> = emptyMap(),
     ): UsageStatsSummary = withContext(ioDispatcher) {
         val zone = ZoneId.systemDefault()
         val nowMillis = System.currentTimeMillis()
@@ -244,7 +251,7 @@ class UsageStatsRepository(
         val topApps = top.map { item ->
             AppUsageSummary(
                 packageName = item.packageName,
-                label = labelFor(item.packageName),
+                label = labelFor(item.packageName, customLabels),
                 totalSeconds = item.totalSeconds,
             )
         }
@@ -278,16 +285,10 @@ class UsageStatsRepository(
         )
     }
 
-    private fun startOfDayMillis(date: LocalDate, zone: ZoneId): Long =
-        date.atStartOfDay(zone).toInstant().toEpochMilli()
 
-    private fun labelFor(packageName: String): String = try {
-        packageManager.getApplicationLabel(
-            packageManager.getApplicationInfo(packageName, 0),
-        ).toString()
-    } catch (e: Exception) {
-        packageName
-    }
+    private fun labelFor(packageName: String, customLabels: Map<String, String>): String =
+        customLabels.entries.firstOrNull { it.key.startsWith("$packageName/") }?.value
+            ?: resolveApplicationLabel(packageManager, packageName)
 
     companion object {
         private const val TOP_LIMIT = 5

@@ -1,8 +1,16 @@
-# Performa — TAHAP 1: ukur (22 Des 2026)
+# Performa — TAHAP 1 ukur, TAHAP 2-3 perbaiki (22-23 Des 2026)
+
+> Snapshot historis. Angka di dokumen ini terukur 22-23 Des 2026 di Redmi 9,
+> sebelum perubahan bahasa di working tree (`values-en/`, plurals, pemilih
+> bahasa, 107 test). Ukuran APK dan jumlah test sudah berubah sejak itu; ukur
+> ulang sebelum memakai angka ini untuk rilis. Bagian TAHAP 1 di bawah adalah
+> baseline sebelum perbaikan, bagian TAHAP 2-3 adalah hasil sesudahnya.
 
 Perilaku dan tampilan tidak berubah di tahap ini. Perubahan kode hanya infra
 pengukuran: modul `:macrobenchmark`, `<profileable>` di manifest, dan build
-type `benchmark` (seperti rilis, tanda tangan debug) agar benchmark bisa jalan.
+type `benchmark` di modul app (non-debuggable seperti rilis, ditandatangani
+debug agar bisa diinstall) agar benchmark bisa jalan. Build type benchmark di
+modul `:macrobenchmark` sendiri bersifat debuggable.
 
 ## Status perangkat: baseline terukur di HP asli (22 Des 2026)
 

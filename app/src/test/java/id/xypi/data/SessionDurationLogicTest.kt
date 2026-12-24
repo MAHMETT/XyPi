@@ -1,4 +1,4 @@
-package id.xypi.ui.pause
+package id.xypi.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
