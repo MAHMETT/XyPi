@@ -4,6 +4,18 @@ This changelog is written for everyone, not only developers. It records what cha
 
 ## Unreleased
 
+## v0.8.1 - 2026-12-24
+
+### Search and design
+
+- The Limits and Hidden apps pages in Settings now have a search field, matching the app drawer and the Language page.
+- The letter rail's active letter is now a filled circle, and the floating pill at the bottom of the drawer has a refreshed look.
+
+### Under the hood
+
+- Code cleanup only: dead code from the old daily-limit system removed, shared helpers deduplicated, and large files split per component and per page. No behavior change and no new permissions.
+- The benchmark build is now minified like the release build, so the downloadable APK is much smaller than before (about 1.6 MB instead of 9.5 MB).
+
 ## v0.8.0 - 2026-12-23
 
 ### Language
