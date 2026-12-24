@@ -71,28 +71,6 @@ class AppPreferencesLogicTest {
     }
 
     @Test
-    fun normalizedPauseDurationKeepsValidValues() {
-        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(5))
-        assertEquals(10, UserAppSettingsLogic.normalizedPauseDuration(10))
-        assertEquals(20, UserAppSettingsLogic.normalizedPauseDuration(20))
-    }
-
-    @Test
-    fun normalizedPauseDurationFallsBackToFive() {
-        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(7))
-        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(0))
-        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(-5))
-        assertEquals(5, UserAppSettingsLogic.normalizedPauseDuration(60))
-    }
-
-    @Test
-    fun limitMapRoundTrip() {
-        val map = mapOf("com.a" to 15, "com.b" to 1440)
-        assertEquals(map, UserAppSettingsLogic.decodeLimitMap(UserAppSettingsLogic.encodeLimitMap(map)))
-        assertEquals(emptyMap<String, Int>(), UserAppSettingsLogic.decodeLimitMap(""))
-    }
-
-    @Test
     fun normalizedRailSideOnlyAcceptsExactLeft() {
         assertEquals("left", UserAppSettingsLogic.normalizedRailSide("left"))
         assertEquals("right", UserAppSettingsLogic.normalizedRailSide("right"))
@@ -106,14 +84,5 @@ class AppPreferencesLogicTest {
         assertEquals(listOf("a", "b"), UserAppSettingsLogic.normalizedFavoriteKeys(listOf("a", "b", "a")))
         val eight = (1..8).map { "k$it" } + "k1"
         assertEquals((1..7).map { "k$it" }, UserAppSettingsLogic.normalizedFavoriteKeys(eight))
-    }
-
-    @Test
-    fun decodeLimitMapIgnoresBrokenAndInvalidLines() {
-        val encoded = "rusak\ntanpa-tab\ncom.a\t30\ncom.b\tbukan-angka\ncom.c\t0\ncom.d\t-5\ncom.e\t1441\n\t10\ncom.f\t60"
-        assertEquals(
-            mapOf("com.a" to 30, "com.f" to 60),
-            UserAppSettingsLogic.decodeLimitMap(encoded),
-        )
     }
 }

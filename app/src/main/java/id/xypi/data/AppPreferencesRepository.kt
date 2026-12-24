@@ -28,8 +28,6 @@ data class UserAppSettings(
     val hiddenKeys: Set<String> = emptySet(),
     val disturbingKeys: Set<String> = emptySet(),
     val customLabels: Map<String, String> = emptyMap(),
-    val pauseDurationSeconds: Int = 5,
-    val limits: Map<String, Int> = emptyMap(),
     val onboardingCompleted: Boolean = false,
     val railSide: String = "right",
     val fontSize: FontSizeOption = FontSizeOption.Normal,
@@ -46,8 +44,6 @@ class AppPreferencesRepository(context: Context) {
     private val hiddenKeysKey = stringSetPreferencesKey("hidden_keys")
     private val disturbingKeysKey = stringSetPreferencesKey("disturbing_keys")
     private val customLabelsKey = stringPreferencesKey("custom_labels")
-    private val pauseDurationSecondsKey = intPreferencesKey("pause_duration_seconds")
-    private val appLimitsKey = stringPreferencesKey("app_limits")
     private val onboardingCompletedKey = booleanPreferencesKey("onboarding_completed")
     private val railSideKey = stringPreferencesKey("rail_side")
     private val fontSizeKey = stringPreferencesKey("font_size")
@@ -69,10 +65,6 @@ class AppPreferencesRepository(context: Context) {
         hiddenKeys = this[hiddenKeysKey].orEmpty(),
         disturbingKeys = this[disturbingKeysKey].orEmpty(),
         customLabels = UserAppSettingsLogic.decodeCustomLabels(this[customLabelsKey].orEmpty()),
-        pauseDurationSeconds = UserAppSettingsLogic.normalizedPauseDuration(
-            this[pauseDurationSecondsKey] ?: 5,
-        ),
-        limits = UserAppSettingsLogic.decodeLimitMap(this[appLimitsKey].orEmpty()),
         onboardingCompleted = this[onboardingCompletedKey] ?: false,
         railSide = UserAppSettingsLogic.normalizedRailSide(this[railSideKey].orEmpty()),
         fontSize = FontSizeOption.fromStorageKey(this[fontSizeKey]),
