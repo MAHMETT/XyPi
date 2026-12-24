@@ -64,6 +64,15 @@ internal fun HiddenPage(
             }
 
             is AppLoadState.Loaded -> {
+                if (loadState.partialFailure) {
+                    item(contentType = "message") {
+                        StateMessage(
+                            text = stringResource(R.string.common_partial_apps_warning),
+                            actionLabel = stringResource(R.string.common_retry),
+                            onAction = onRetryLoadApps,
+                        )
+                    }
+                }
                 if (allApps.isEmpty()) {
                     item(contentType = "message") {
                         StateMessage(

@@ -107,7 +107,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val customLabels = settings.customLabels
-                val appsForUi = (loadState as? AppLoadState.Loaded)?.apps ?: emptyList()
+                val uiLoadState = if (settingsLoaded) loadState else AppLoadState.Loading
+                val appsForUi = (uiLoadState as? AppLoadState.Loaded)?.apps ?: emptyList()
                 val visibleApps = remember(appsForUi, settings) {
                     AppListLogic.visibleApps(appsForUi, settings.hiddenKeys)
                 }
@@ -187,7 +188,7 @@ class MainActivity : ComponentActivity() {
                         favorites = favorites,
                         hiddenApps = hiddenApps,
                         customLabels = customLabels,
-                        loadState = loadState,
+                        loadState = uiLoadState,
                         onRetryLoadApps = { appRepository.retryLoad() },
                         onAppClick = { openEntry(it) },
                         onAppLongPress = { menuEntry = it },

@@ -127,6 +127,7 @@
     <string name="common_long_press_app_menu">Menu aplikasi</string>
     <string name="common_loading_apps">Memuat aplikasi...</string>
     <string name="common_load_failed_apps">Daftar aplikasi gagal dimuat.</string>
+    <string name="common_partial_apps_warning">Sebagian aplikasi tidak dapat dimuat.</string>
     <string name="drawer_search_no_results">Tidak ada aplikasi yang cocok.</string>
     <string name="duration_combined">%1$s %2$s</string>
     <string name="common_app_fallback">aplikasi</string>

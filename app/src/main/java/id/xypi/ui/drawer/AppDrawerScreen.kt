@@ -85,6 +85,7 @@ import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
+import java.util.Locale
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -145,14 +146,19 @@ fun AppDrawerScreen(
     // Seksi dan kuncinya dari label tampilan agar hasil ganti nama ikut terkelompok benar.
     val sorted = apps
     val sections = remember(sorted, favorites, customLabels) {
+        val sortByDisplayLabel = compareBy<AppEntry> {
+            AppListLogic.displayLabel(it, customLabels).lowercase(Locale.ROOT)
+        }
         val letterSections = sorted
             .groupBy { AppListLogic.sectionKey(AppListLogic.displayLabel(it, customLabels)) }
             .toList()
+            .map { (key, entries) -> key to entries.sortedWith(sortByDisplayLabel) }
             .sortedWith(compareBy({ AppListLogic.sectionRank(it.first) }, { it.first }))
         val ordered = if (favorites.isEmpty()) {
             letterSections
         } else {
-            listOf(FAVORITES_SECTION_KEY to favorites) + letterSections
+            listOf(FAVORITES_SECTION_KEY to favorites.sortedWith(sortByDisplayLabel)) +
+                letterSections
         }
         var startIndex = 0
         ordered.map { (key, entries) ->
@@ -220,6 +226,18 @@ fun AppDrawerScreen(
                 modifier = Modifier.padding(
                     start = Sizes.pageMargin,
                     top = Space.xs,
+                    end = Sizes.pageMargin,
+                    bottom = Space.xs,
+                ),
+            )
+        }
+        if ((loadState as? AppLoadState.Loaded)?.partialFailure == true) {
+            StateMessage(
+                text = stringResource(R.string.common_partial_apps_warning),
+                actionLabel = stringResource(R.string.common_retry),
+                onAction = onRetryLoadApps,
+                modifier = Modifier.padding(
+                    start = Sizes.pageMargin,
                     end = Sizes.pageMargin,
                     bottom = Space.xs,
                 ),

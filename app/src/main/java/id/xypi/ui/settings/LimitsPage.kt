@@ -67,6 +67,15 @@ internal fun LimitsPage(
             }
 
             is AppLoadState.Loaded -> {
+                if (loadState.partialFailure) {
+                    item(contentType = "message") {
+                        StateMessage(
+                            text = stringResource(R.string.common_partial_apps_warning),
+                            actionLabel = stringResource(R.string.common_retry),
+                            onAction = onRetryLoadApps,
+                        )
+                    }
+                }
                 if (apps.isEmpty()) {
                     item(contentType = "message") {
                         StateMessage(text = stringResource(R.string.drawer_empty))

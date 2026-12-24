@@ -45,6 +45,7 @@ class OnboardingActivity : ComponentActivity() {
                 onDispose { preferences.close() }
             }
             val settings by preferences.settings.collectAsState()
+            val settingsLoaded by preferences.isSettingsLoaded.collectAsState()
 
             XypiFontScaleProvider(settings.fontSize) {
             XypiTheme {
@@ -103,7 +104,8 @@ class OnboardingActivity : ComponentActivity() {
                     }
                 }
 
-                val appsForUi = (loadState as? AppLoadState.Loaded)?.apps ?: emptyList()
+                val uiLoadState = if (settingsLoaded) loadState else AppLoadState.Loading
+                val appsForUi = (uiLoadState as? AppLoadState.Loaded)?.apps ?: emptyList()
                 val visibleApps = remember(appsForUi, settings.hiddenKeys) {
                     AppListLogic.visibleApps(appsForUi, settings.hiddenKeys)
                 }
@@ -131,7 +133,7 @@ class OnboardingActivity : ComponentActivity() {
                             finish()
                         }
                     },
-                    loadState = loadState,
+                    loadState = uiLoadState,
                     onRetryLoadApps = { appRepository.retryLoad() },
                 )
             }

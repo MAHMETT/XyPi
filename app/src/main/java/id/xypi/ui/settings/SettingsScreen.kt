@@ -212,7 +212,7 @@ private fun SettingsContent(
                         usageGranted = usageGranted,
                         overlayGranted = overlayGranted,
                         notificationsGranted = notificationsGranted,
-                        limitsCount = disturbingKeys.size,
+                        limitsCount = apps.count { it.identityKey() in disturbingKeys },
                         hiddenCount = hiddenCount,
                         railSide = railSide,
                         fontSize = fontSize,

@@ -16,7 +16,8 @@ object AppLoadLogic {
         if (successes.isEmpty()) return AppLoadState.Failed
         return AppLoadState.Loaded(
             apps = successes.flatten(),
-            partialFailure = successes.size < results.size,
+            partialFailure = successes.size < results.size ||
+                (results.size > 1 && successes.any { it.isEmpty() }),
         )
     }
 }

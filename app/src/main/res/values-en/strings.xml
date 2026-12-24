@@ -127,6 +127,7 @@
     <string name="common_long_press_app_menu">App menu</string>
     <string name="common_loading_apps">Loading apps...</string>
     <string name="common_load_failed_apps">App list failed to load.</string>
+    <string name="common_partial_apps_warning">Some apps could not be loaded.</string>
     <string name="drawer_search_no_results">No matching apps.</string>
     <string name="duration_combined">%1$s %2$s</string>
     <string name="common_app_fallback">app</string>

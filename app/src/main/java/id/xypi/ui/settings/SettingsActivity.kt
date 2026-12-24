@@ -44,6 +44,7 @@ class SettingsActivity : ComponentActivity() {
                 onDispose { preferences.close() }
             }
             val settings by preferences.settings.collectAsState()
+            val settingsLoaded by preferences.isSettingsLoaded.collectAsState()
 
             XypiFontScaleProvider(settings.fontSize) {
             XypiTheme {
@@ -78,7 +79,8 @@ class SettingsActivity : ComponentActivity() {
                     ActivityResultContracts.RequestPermission(),
                 ) { refresh() }
 
-                val appsForUi = (loadState as? AppLoadState.Loaded)?.apps ?: emptyList()
+                val uiLoadState = if (settingsLoaded) loadState else AppLoadState.Loading
+                val appsForUi = (uiLoadState as? AppLoadState.Loaded)?.apps ?: emptyList()
                 val hiddenKeys = settings.hiddenKeys
                 val visibleApps = remember(appsForUi, hiddenKeys) {
                     AppListLogic.visibleApps(appsForUi, hiddenKeys)
@@ -156,7 +158,7 @@ class SettingsActivity : ComponentActivity() {
                             preferences.setShowSearchBar(!settings.showSearchBar)
                         }
                     },
-                    loadState = loadState,
+                    loadState = uiLoadState,
                     onRetryLoadApps = { appRepository.retryLoad() },
                 )
             }

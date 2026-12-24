@@ -1,7 +1,6 @@
 package id.xypi.data
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.os.Handler
@@ -27,7 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-class AppRepository(
+class AppRepository private constructor(
     context: Context,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -43,10 +42,7 @@ class AppRepository(
     // agar hasil tidak pernah terbit di luar urutan kejadian.
     private val mutex = Mutex()
     private var debounceJob: Job? = null
-
-    @Volatile
-    private var usersByProfileKey: Map<String, UserHandle> = emptyMap()
-
+    private var hasSuccessfulSweep = false
     private var started = false
 
     private val callback = object : LauncherApps.Callback() {
@@ -78,7 +74,7 @@ class AppRepository(
             refreshDebounced()
     }
 
-    fun start() {
+    private fun start() {
         if (started) return
         started = true
         launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
@@ -101,8 +97,12 @@ class AppRepository(
     }
 
     fun retryLoad() {
-        _loadState.value = AppLoadState.Loading
-        refreshAsync()
+        scope.launch {
+            mutex.withLock {
+                _loadState.value = AppLoadState.Loading
+                runSweep()
+            }
+        }
     }
 
     private fun refreshDebounced() {
@@ -143,7 +143,7 @@ class AppRepository(
                     runSweep()
                 } else if (updated != current) {
                     publish(updated, state.partialFailure)
-                    if (!state.partialFailure) persist(updated)
+                    if (!state.partialFailure && hasSuccessfulSweep) persist(updated)
                 }
             }
         }
@@ -169,7 +169,6 @@ class AppRepository(
         } catch (e: Exception) {
             listOf(Process.myUserHandle())
         }
-        usersByProfileKey = users.associateBy { it.toString() }
 
         val results = users.map { user ->
             try {
@@ -189,7 +188,10 @@ class AppRepository(
         when (reduced) {
             is AppLoadState.Loaded -> {
                 publish(sorted, reduced.partialFailure)
-                if (!reduced.partialFailure) persistLocked(sorted)
+                if (!reduced.partialFailure) {
+                    hasSuccessfulSweep = true
+                    persistLocked(sorted)
+                }
             }
             else -> if (_loadState.value !is AppLoadState.Loaded) {
                 _loadState.value = reduced
@@ -221,8 +223,8 @@ class AppRepository(
         persistLocked(apps)
     }
 
-    // Dipanggil dari dalam withContext(ioDispatcher) maupun dari mutex; tulis via file sementara + rename.
-    private suspend fun persistLocked(apps: List<AppEntry>) = persistMutex.withLock {
+    // Dipanggil dari dalam mutex instance (tulis via file sementara + rename).
+    private suspend fun persistLocked(apps: List<AppEntry>) {
         try {
             val tmp = File(appContext.filesDir, "app-list-cache.tsv.tmp")
             tmp.writeText(AppListCacheCodec.encode(apps))
@@ -249,7 +251,6 @@ class AppRepository(
             className = component.className,
             label = label,
             profileKey = user.toString(),
-            isSystemApp = (applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
         )
     }
 
@@ -259,8 +260,7 @@ class AppRepository(
 
     suspend fun launchAppAndWait(entry: AppEntry): Boolean = try {
         withContext(ioDispatcher) {
-            val user = usersByProfileKey[entry.profileKey]
-                ?: launcherApps.profiles.firstOrNull { it.toString() == entry.profileKey }
+            val user = launcherApps.profiles.firstOrNull { it.toString() == entry.profileKey }
             if (user == null) {
                 Log.d("XypiApps", "Profil tidak ditemukan untuk ${entry.packageName}")
                 return@withContext false
@@ -281,9 +281,6 @@ class AppRepository(
 
     companion object {
         private const val DEBOUNCE_MS = 300L
-
-        // File cache dipakai bersama; serialisasi tulis.
-        private val persistMutex = Mutex()
 
         @Volatile
         private var instance: AppRepository? = null
