@@ -225,7 +225,7 @@ internal fun OnboardingContent(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.dp)
+                .height(Sizes.stroke)
                 .background(Separator),
         )
         Spacer(Modifier.height(Space.sm))
