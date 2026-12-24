@@ -27,9 +27,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -389,21 +391,16 @@ private fun AppToggleStep(
                             key = { _, entry -> "all-" + entry.identityKey() },
                             contentType = { _, _ -> "app" },
                         ) { index, entry ->
-                            val active = entry.identityKey() in selectedKeys
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
+                            val entryKey = entry.identityKey()
+                            val active = entryKey in selectedKeys
+                            OnboardingAppRow(
+                                entry = entry,
+                                label = AppListLogic.displayLabel(entry, customLabels),
+                                selected = active,
                                 shape = groupedRowShape(index, apps.size),
-                                color = MaterialTheme.colorScheme.surface,
-                            ) {
-                                CheckRow(
-                                    label = AppListLogic.displayLabel(entry, customLabels),
-                                    selected = active,
-                                    onClick = { onToggle(entry) },
-                                    role = Role.Checkbox,
-                                    labelMaxLines = 1,
-                                    showDivider = index != apps.lastIndex,
-                                )
-                            }
+                                showDivider = index != apps.lastIndex,
+                                onToggle = onToggle,
+                            )
                         }
                     }
                 }
@@ -426,6 +423,33 @@ private fun AppToggleStep(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OnboardingAppRow(
+    entry: AppEntry,
+    label: String,
+    selected: Boolean,
+    shape: Shape,
+    showDivider: Boolean,
+    onToggle: (AppEntry) -> Unit,
+) {
+    val latest by rememberUpdatedState(onToggle)
+    val stableOnToggle = remember(entry) { { latest(entry) } }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        CheckRow(
+            label = label,
+            selected = selected,
+            onClick = stableOnToggle,
+            role = Role.Checkbox,
+            labelMaxLines = 1,
+            showDivider = showDivider,
+        )
     }
 }
 

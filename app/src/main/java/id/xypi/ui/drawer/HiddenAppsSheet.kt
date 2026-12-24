@@ -16,6 +16,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -102,16 +103,18 @@ fun HiddenAppsSheet(
                     }
                 } else {
                     hiddenApps.forEachIndexed { index, entry ->
-                        ActionRow(
-                            label = AppListLogic.displayLabel(entry, customLabels),
-                            onClick = {
-                                // Tutup sheet dulu agar peluncuran aplikasi tidak bertumpuk dengan sheet.
-                                onDismiss()
-                                onAppClick(entry)
-                            },
-                            labelMaxLines = 1,
-                            showDivider = index != hiddenApps.lastIndex,
-                        )
+                        key(entry.identityKey()) {
+                            ActionRow(
+                                label = AppListLogic.displayLabel(entry, customLabels),
+                                onClick = {
+                                    // Tutup sheet dulu agar peluncuran aplikasi tidak bertumpuk dengan sheet.
+                                    onDismiss()
+                                    onAppClick(entry)
+                                },
+                                labelMaxLines = 1,
+                                showDivider = index != hiddenApps.lastIndex,
+                            )
+                        }
                     }
                 }
             }

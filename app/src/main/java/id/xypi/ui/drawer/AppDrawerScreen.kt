@@ -25,17 +25,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -46,26 +45,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -79,27 +70,23 @@ import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.FontSizeOption
 import id.xypi.ui.components.ActionRow
+import id.xypi.ui.components.DebouncedSearchField
 import id.xypi.ui.components.HiddenNoLockDialog
-import id.xypi.ui.components.SearchField
 import id.xypi.ui.components.SectionHeader
 import id.xypi.ui.components.StateMessage
 import id.xypi.ui.components.XypiScaffold
 import id.xypi.ui.components.groupedRowShape
 import id.xypi.ui.components.rememberHiddenGate
-import id.xypi.ui.theme.Card
-import id.xypi.ui.theme.CardPressed
+import id.xypi.ui.theme.FieldFill
 import id.xypi.ui.theme.Focus
 import id.xypi.ui.theme.Ink
-import id.xypi.ui.theme.Separator
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
-import id.xypi.ui.theme.SwitchOff
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiShapes
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal const val FAVORITES_SECTION_KEY = "★"
@@ -182,7 +169,6 @@ fun AppDrawerScreen(
             }
         }
     }
-    val queryState = rememberSaveable { mutableStateOf("") }
     var appliedQuery by remember { mutableStateOf("") }
     val effectiveQuery = if (showSearchBar) appliedQuery else ""
     val searching = effectiveQuery.isNotBlank()
@@ -227,9 +213,16 @@ fun AppDrawerScreen(
         modifier = modifier,
     ) {
         if (showSearchBar) {
-            DrawerSearchBar(
-                queryState = queryState,
+            DebouncedSearchField(
+                placeholder = stringResource(R.string.drawer_search_hint),
+                clearContentDescription = stringResource(R.string.drawer_search_clear),
                 onDebouncedQueryChange = { appliedQuery = it },
+                modifier = Modifier.padding(
+                    start = Sizes.pageMargin,
+                    top = Space.xs,
+                    end = Sizes.pageMargin,
+                    bottom = Space.xs,
+                ),
             )
         }
         Box(
@@ -461,49 +454,6 @@ private fun DrawerAppRow(
 }
 
 @Composable
-private fun DrawerSearchBar(
-    queryState: MutableState<String>,
-    onDebouncedQueryChange: (String) -> Unit,
-) {
-    val focusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    val density = LocalDensity.current
-    val imeVisible = WindowInsets.ime.getBottom(density) > 0
-    var focused by remember { mutableStateOf(false) }
-    var wasImeVisible by remember { mutableStateOf(false) }
-
-    LaunchedEffect(queryState.value) {
-        delay(120)
-        onDebouncedQueryChange(queryState.value)
-    }
-    BackHandler(enabled = focused) { focusManager.clearFocus() }
-    // Tutup keyboard lewat back tidak selalu sampai ke BackHandler, jadi blur saat IME menghilang.
-    LaunchedEffect(imeVisible, focused) {
-        if (wasImeVisible && !imeVisible && focused) focusManager.clearFocus()
-        wasImeVisible = imeVisible
-    }
-    SearchField(
-        value = queryState.value,
-        onValueChange = { queryState.value = it },
-        placeholder = stringResource(R.string.drawer_search_hint),
-        clearContentDescription = stringResource(R.string.drawer_search_clear),
-        modifier = Modifier.padding(
-            start = Sizes.pageMargin,
-            top = Space.xs,
-            end = Sizes.pageMargin,
-            bottom = Space.xs,
-        ),
-        fieldModifier = Modifier
-            .focusRequester(focusRequester)
-            .onFocusChanged { focused = it.isFocused },
-        onClear = {
-            queryState.value = ""
-            focusRequester.requestFocus()
-        },
-    )
-}
-
-@Composable
 private fun DrawerPill(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -531,12 +481,7 @@ private fun DrawerPill(
         modifier = modifier
             .height(Sizes.pillButton)
             .clip(XypiShapes.pill)
-            .background(Card)
-            .border(
-                Sizes.pillDividerWidth,
-                SwitchOff,
-                XypiShapes.pill,
-            ),
+            .background(FieldFill),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val toggleDescription = stringResource(
@@ -594,7 +539,7 @@ private fun DrawerPill(
                                 modifier = Modifier
                                     .width(4.dp)
                                     .height(barHeight.dp)
-                                    .background(Ink),
+                                    .background(Ink, RoundedCornerShape(percent = 50)),
                             )
                         }
                     }
@@ -623,7 +568,7 @@ private fun PillDivider() {
         modifier = Modifier
             .width(Sizes.pillDividerWidth)
             .height(Sizes.pillDividerHeight)
-            .background(Separator),
+            .background(Ink.copy(alpha = 0.18f)),
     )
 }
 
@@ -642,7 +587,7 @@ private fun PillButton(
             .size(Sizes.pillButton)
             .clip(XypiShapes.pill)
             .background(
-                color = if (enabled && pressed) CardPressed else Color.Transparent,
+                color = if (enabled && pressed) Ink.copy(alpha = 0.10f) else Color.Transparent,
                 shape = XypiShapes.pill,
             )
             .then(
@@ -794,37 +739,3 @@ private fun DrawerPillPreviewExpandedExtraLarge() {
     DrawerPillPreviewContent(expanded = true, fontSize = FontSizeOption.ExtraLarge)
 }
 
-@Composable
-private fun DrawerSearchBarPreviewContent(query: String) {
-    val queryState = remember { mutableStateOf(query) }
-    XypiTheme {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background),
-        ) {
-            DrawerSearchBar(
-                queryState = queryState,
-                onDebouncedQueryChange = {},
-            )
-        }
-    }
-}
-
-@Preview(showBackground = true, widthDp = 320, heightDp = 100)
-@Composable
-private fun DrawerSearchBarPreviewEmpty() {
-    DrawerSearchBarPreviewContent(query = "")
-}
-
-@Preview(showBackground = true, widthDp = 320, heightDp = 100)
-@Composable
-private fun DrawerSearchBarPreviewFilled() {
-    DrawerSearchBarPreviewContent(query = "wa")
-}
-
-@Preview(showBackground = true, widthDp = 320, heightDp = 120, fontScale = 2f)
-@Composable
-private fun DrawerSearchBarPreviewLargeFont() {
-    DrawerSearchBarPreviewContent(query = "wa")
-}

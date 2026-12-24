@@ -37,7 +37,7 @@ Mahasiswa sering membuka HP tanpa tujuan, lalu tertahan di video pendek atau med
 - [x] Aplikasi baru atau terhapus langsung tercermin.
 - [x] Aplikasi profil kerja ikut tampil.
 - [x] Tekan lama: favorit, ganti nama, tandai pengganggu, info aplikasi, sembunyikan.
-- [x] Kolom pencarian opsional (toggle di Pengaturan, debounce 120 ms); aplikasi tersembunyi tidak tampil di daftar utama dan halamannya dijaga gerbang kunci layar perangkat.
+- [x] Kolom pencarian opsional (toggle di Pengaturan, debounce 120 ms); aplikasi tersembunyi tidak tampil di daftar utama dan halamannya dijaga gerbang kunci layar perangkat. Kolom pencarian yang sama (komponen `DebouncedSearchField`) juga ada di halaman Batas aplikasi dan Aplikasi tersembunyi di Pengaturan.
 
 ### F2. Scroll huruf
 - [x] Rel huruf di kanan (opsi kiri lewat dropdown inline di Pengaturan), hanya huruf yang punya aplikasi. Rel berbentuk kurva mengikuti jari.

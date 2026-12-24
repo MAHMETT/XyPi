@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import id.xypi.R
+import id.xypi.ui.theme.Ink
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiTheme
@@ -103,12 +103,12 @@ fun AlphabetRail(
     val maxBulgePx = with(density) { RailMaxBulge.toPx() }
     val pushPx = with(density) { RailPush.toPx() }
     val circleBaseRadiusPx = with(density) { RailCircleSize.toPx() } / 2f
-    val strokeWidthPx = with(density) { 1.5.dp.toPx() }
     val inwardSign = if (side == AlphabetRailSide.Right) -1f else 1f
     val railScope = rememberCoroutineScope()
 
     val letterStyle = MaterialTheme.typography.labelMedium
-    val activeColor = MaterialTheme.colorScheme.onBackground
+    val activeCircleColor = Ink
+    val activeLetterColor = MaterialTheme.colorScheme.background
     val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
     val textMeasurer = rememberTextMeasurer()
     // Diukur sekali per daftar huruf + gaya; drag hanya menggambar ulang Canvas.
@@ -283,10 +283,9 @@ fun AlphabetRail(
                     val activeY = contentTop + activeYContent
                     val layout = letterLayouts[visualActiveIndex]
                     drawCircle(
-                        color = activeColor,
+                        color = activeCircleColor,
                         radius = circleBaseRadiusPx * glyphScale * animatedScale,
                         center = Offset(activeX, activeY),
-                        style = Stroke(width = strokeWidthPx * glyphScale),
                     )
                     withTransform({
                         translate(left = activeX, top = activeY)
@@ -298,7 +297,7 @@ fun AlphabetRail(
                     }) {
                         drawText(
                             textLayoutResult = layout,
-                            color = activeColor,
+                            color = activeLetterColor,
                             topLeft = Offset(-layout.size.width / 2f, -layout.size.height / 2f),
                         )
                     }

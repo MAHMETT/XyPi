@@ -16,14 +16,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -37,10 +38,10 @@ import id.xypi.data.AppLoadState
 import id.xypi.data.FontSizeOption
 import id.xypi.ui.components.CheckRow
 import id.xypi.ui.components.ChoiceDropdownMenuItem
+import id.xypi.ui.components.DebouncedSearchField
 import id.xypi.ui.components.GroupedCard
 import id.xypi.ui.components.HiddenNoLockDialog
 import id.xypi.ui.components.PageHeader
-import id.xypi.ui.components.SearchField
 import id.xypi.ui.components.SectionFooter
 import id.xypi.ui.components.SectionHeader
 import id.xypi.ui.components.StateMessage
@@ -55,7 +56,6 @@ import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
-import kotlinx.coroutines.delay
 
 private enum class SettingsPage { Menu, Permissions, Limits, FontSize, Hidden, Language }
 
@@ -493,6 +493,10 @@ private fun LimitsPage(
     onRetryLoadApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var appliedQuery by rememberSaveable { mutableStateOf("") }
+    val visibleApps = remember(apps, customLabels, appliedQuery) {
+        AppListLogic.filterApps(apps, appliedQuery, customLabels)
+    }
     LazyColumn(modifier = modifier.fillMaxWidth()) {
         item(contentType = "header") {
             SettingsHeader(
@@ -520,32 +524,70 @@ private fun LimitsPage(
                         StateMessage(text = stringResource(R.string.drawer_empty))
                     }
                 } else {
-                    itemsIndexed(
-                        items = apps,
-                        key = { _, entry -> entry.identityKey() },
-                        contentType = { _, _ -> "app" },
-                    ) { index, entry ->
-                        val active = entry.identityKey() in disturbingKeys
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = groupedRowShape(index, apps.size),
-                            color = MaterialTheme.colorScheme.surface,
-                        ) {
-                            SwitchRow(
+                    item(contentType = "search") {
+                        DebouncedSearchField(
+                            placeholder = stringResource(R.string.drawer_search_hint),
+                            clearContentDescription = stringResource(R.string.drawer_search_clear),
+                            onDebouncedQueryChange = { appliedQuery = it },
+                            modifier = Modifier.padding(bottom = Space.xs),
+                        )
+                    }
+                    if (visibleApps.isEmpty()) {
+                        item(contentType = "message") {
+                            StateMessage(text = stringResource(R.string.drawer_search_no_results))
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = visibleApps,
+                            key = { _, entry -> entry.identityKey() },
+                            contentType = { _, _ -> "app" },
+                        ) { index, entry ->
+                            val entryKey = entry.identityKey()
+                            val active = entryKey in disturbingKeys
+                            AppSwitchRow(
+                                entry = entry,
                                 label = AppListLogic.displayLabel(entry, customLabels),
                                 checked = active,
-                                onCheckedChange = { onToggleLimitActive(entry) },
                                 stateDescriptionText = stringResource(
                                     if (active) R.string.status_active else R.string.status_inactive,
                                 ),
-                                labelMaxLines = 1,
-                                showDivider = index != apps.lastIndex,
+                                shape = groupedRowShape(index, visibleApps.size),
+                                showDivider = index != visibleApps.lastIndex,
+                                onCheckedChange = { onToggleLimitActive(entry) },
                             )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AppSwitchRow(
+    entry: AppEntry,
+    label: String,
+    checked: Boolean,
+    stateDescriptionText: String,
+    shape: Shape,
+    showDivider: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val latest by rememberUpdatedState(onCheckedChange)
+    val stableOnCheckedChange = remember(entry) { { checked: Boolean -> latest(checked) } }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        SwitchRow(
+            label = label,
+            checked = checked,
+            onCheckedChange = stableOnCheckedChange,
+            stateDescriptionText = stateDescriptionText,
+            labelMaxLines = 1,
+            showDivider = showDivider,
+        )
     }
 }
 
@@ -558,26 +600,22 @@ private fun LanguagePage(
     onLanguageChange: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var rawQuery by rememberSaveable { mutableStateOf("") }
     var debouncedQuery by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     val followSystemLabel = stringResource(R.string.language_follow_system)
-    val normalizedQuery = normalizeLanguageSearch(debouncedQuery)
-    val showFollowSystem = normalizedQuery.isEmpty() ||
-        normalizeLanguageSearch(followSystemLabel).contains(normalizedQuery)
-    val visibleOptions = languageOptions.filter { option ->
-        normalizedQuery.isEmpty() ||
-            normalizeLanguageSearch(option.endonym).contains(normalizedQuery) ||
-            normalizeLanguageSearch(option.languageTag).contains(normalizedQuery)
-    }
-    val rows = buildList<Pair<String?, String>> {
-        if (showFollowSystem) add(null to followSystemLabel)
-        visibleOptions.forEach { add(it.languageTag to it.endonym) }
-    }
-
-    LaunchedEffect(rawQuery) {
-        delay(120)
-        debouncedQuery = rawQuery
+    val rows = remember(languageOptions, debouncedQuery, followSystemLabel) {
+        val normalizedQuery = normalizeLanguageSearch(debouncedQuery)
+        val showFollowSystem = normalizedQuery.isEmpty() ||
+            normalizeLanguageSearch(followSystemLabel).contains(normalizedQuery)
+        val visibleOptions = languageOptions.filter { option ->
+            normalizedQuery.isEmpty() ||
+                normalizeLanguageSearch(option.endonym).contains(normalizedQuery) ||
+                normalizeLanguageSearch(option.languageTag).contains(normalizedQuery)
+        }
+        buildList<Pair<String?, String>> {
+            if (showFollowSystem) add(null to followSystemLabel)
+            visibleOptions.forEach { add(it.languageTag to it.endonym) }
+        }
     }
 
     LazyColumn(
@@ -590,11 +628,10 @@ private fun LanguagePage(
             SettingsHeader(title = title, onBack = onBack)
         }
         item(contentType = "search") {
-            SearchField(
-                value = rawQuery,
-                onValueChange = { rawQuery = it },
+            DebouncedSearchField(
                 placeholder = stringResource(R.string.language_search_hint),
                 clearContentDescription = stringResource(R.string.language_search_clear),
+                onDebouncedQueryChange = { debouncedQuery = it },
                 modifier = Modifier.padding(bottom = Space.xs),
             )
         }
@@ -703,6 +740,10 @@ private fun HiddenPage(
     onRetryLoadApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var appliedQuery by rememberSaveable { mutableStateOf("") }
+    val visibleApps = remember(allApps, customLabels, appliedQuery) {
+        AppListLogic.filterApps(allApps, appliedQuery, customLabels)
+    }
     LazyColumn(modifier = modifier.fillMaxWidth()) {
         item(contentType = "header") {
             SettingsHeader(
@@ -734,26 +775,36 @@ private fun HiddenPage(
                         )
                     }
                 } else {
-                    itemsIndexed(
-                        items = allApps,
-                        key = { _, entry -> entry.identityKey() },
-                        contentType = { _, _ -> "app" },
-                    ) { index, entry ->
-                        val hidden = entry.identityKey() in hiddenKeys
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = groupedRowShape(index, allApps.size),
-                            color = MaterialTheme.colorScheme.surface,
-                        ) {
-                            SwitchRow(
+                    item(contentType = "search") {
+                        DebouncedSearchField(
+                            placeholder = stringResource(R.string.drawer_search_hint),
+                            clearContentDescription = stringResource(R.string.drawer_search_clear),
+                            onDebouncedQueryChange = { appliedQuery = it },
+                            modifier = Modifier.padding(bottom = Space.xs),
+                        )
+                    }
+                    if (visibleApps.isEmpty()) {
+                        item(contentType = "message") {
+                            StateMessage(text = stringResource(R.string.drawer_search_no_results))
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = visibleApps,
+                            key = { _, entry -> entry.identityKey() },
+                            contentType = { _, _ -> "app" },
+                        ) { index, entry ->
+                            val entryKey = entry.identityKey()
+                            val hidden = entryKey in hiddenKeys
+                            AppSwitchRow(
+                                entry = entry,
                                 label = AppListLogic.displayLabel(entry, customLabels),
                                 checked = hidden,
-                                onCheckedChange = { checked -> onSetHidden(entry, checked) },
                                 stateDescriptionText = stringResource(
                                     if (hidden) R.string.status_hidden else R.string.status_visible,
                                 ),
-                                labelMaxLines = 1,
-                                showDivider = index != allApps.lastIndex,
+                                shape = groupedRowShape(index, visibleApps.size),
+                                showDivider = index != visibleApps.lastIndex,
+                                onCheckedChange = { checked -> onSetHidden(entry, checked) },
                             )
                         }
                     }
