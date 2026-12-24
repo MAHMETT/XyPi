@@ -22,7 +22,8 @@ import id.xypi.data.UsageRange
 import id.xypi.data.UsageStatsLogic
 import id.xypi.data.UsageStatsRepository
 import id.xypi.data.UsageStatsSummary
-import id.xypi.ui.settings.hasUsageAccessPermission
+import id.xypi.data.UserAppSettingsLogic
+import id.xypi.data.hasUsageAccessPermission
 import id.xypi.ui.settings.openUsageAccessSettings
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
@@ -63,10 +64,11 @@ class StatsActivity : ComponentActivity() {
                     }
 
                     val disturbingPackages = remember(settings.disturbingKeys) {
-                        settings.disturbingKeys.map { it.substringBefore('/') }.toSet()
+                        UserAppSettingsLogic.disturbingPackageNames(settings.disturbingKeys)
                     }
+                    val customLabels = settings.customLabels
 
-                    LaunchedEffect(range, hasUsagePermission, disturbingPackages, reloadTick) {
+                    LaunchedEffect(range, hasUsagePermission, disturbingPackages, customLabels, reloadTick) {
                         loadFailed = false
                         if (!hasUsagePermission) {
                             summary = null
@@ -75,7 +77,7 @@ class StatsActivity : ComponentActivity() {
                         }
                         loading = true
                         summary = try {
-                            statsRepository.loadSummary(range, disturbingPackages)
+                            statsRepository.loadSummary(range, disturbingPackages, customLabels)
                         } catch (e: Exception) {
                             Log.w("XypiStats", "loadSummary failed", e)
                             loadFailed = true

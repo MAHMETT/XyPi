@@ -65,6 +65,9 @@ Tidak ada dynamic color Android. Tidak ada token terang.
 | Body Onboarding | `bodyLarge` | 16 / 24 | 400 |
 | Tombol utama | `titleLarge` | 22 / 28 | 600 |
 | Input dan placeholder | `bodyLarge` | 16 / 24 | 400 |
+| Total Statistik | `headlineMedium` | 28 / 36 | 600 |
+| Label hari tren | `labelSmall` | 12 / 16 | 600 |
+| Persen gauge | `headlineSmall` | 20 / 28 | 600 |
 | Rel huruf kompak | `labelMedium` | 10 / 14 | 600 |
 
 Nama aplikasi panjang dipotong elipsis satu baris. Label pengaturan boleh dua baris. Judul bar halaman maksimal dua baris dengan ellipsis dan teks penuh tetap dibaca TalkBack; judul dialog membungkus.

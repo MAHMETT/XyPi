@@ -20,6 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
@@ -43,25 +45,31 @@ fun XypiAlertCard(
         color = MaterialTheme.colorScheme.surface,
         shape = XypiShapes.dialog,
     ) {
-        Column(
-            modifier = Modifier
-                .padding(Sizes.pageMargin)
-                .imePadding(),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(Space.sm))
+        Column(modifier = Modifier.imePadding()) {
             Column(
                 modifier = Modifier
-                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = Sizes.pageMargin,
+                        top = Sizes.pageMargin,
+                        end = Sizes.pageMargin,
+                    )
                     .weight(1f, fill = false),
             ) {
-                content()
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { heading() },
+                )
+                Spacer(Modifier.height(Space.sm))
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                ) {
+                    content()
+                }
             }
             Spacer(Modifier.height(Space.md))
             Column(
@@ -112,8 +120,8 @@ private fun XypiDialogPreviewContent() {
             NoteText("Pilih durasi untuk membuka aplikasi ini.")
         },
         actions = {
-            TextAction(label = "Tidak jadi", onClick = {})
-            TextAction(label = "Buka", onClick = {}, emphasized = false)
+            SheetActionRow(label = "Tidak jadi", onClick = {}, showDivider = true)
+            SheetActionRow(label = "Buka", onClick = {}, emphasized = false)
         },
     )
 }
@@ -150,8 +158,8 @@ private fun XypiAlertCardPreviewContent() {
                     NoteText("Pilih durasi untuk membuka aplikasi ini.")
                 },
                 actions = {
-                    TextAction(label = "Tidak jadi", onClick = {})
-                    TextAction(label = "Buka", onClick = {}, emphasized = false)
+                    SheetActionRow(label = "Tidak jadi", onClick = {}, showDivider = true)
+                    SheetActionRow(label = "Buka", onClick = {}, emphasized = false)
                 },
             )
         }

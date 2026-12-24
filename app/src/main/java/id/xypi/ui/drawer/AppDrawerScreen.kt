@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
@@ -72,10 +71,12 @@ import id.xypi.data.FontSizeOption
 import id.xypi.ui.components.ActionRow
 import id.xypi.ui.components.DebouncedSearchField
 import id.xypi.ui.components.HiddenNoLockDialog
+import id.xypi.ui.components.PartialAppsBanner
 import id.xypi.ui.components.SectionHeader
 import id.xypi.ui.components.StateMessage
 import id.xypi.ui.components.XypiScaffold
 import id.xypi.ui.components.groupedRowShape
+import id.xypi.ui.components.previewEntry
 import id.xypi.ui.components.rememberHiddenGate
 import id.xypi.ui.theme.FieldFill
 import id.xypi.ui.theme.Focus
@@ -232,10 +233,8 @@ fun AppDrawerScreen(
             )
         }
         if ((loadState as? AppLoadState.Loaded)?.partialFailure == true) {
-            StateMessage(
-                text = stringResource(R.string.common_partial_apps_warning),
-                actionLabel = stringResource(R.string.common_retry),
-                onAction = onRetryLoadApps,
+            PartialAppsBanner(
+                onRetry = onRetryLoadApps,
                 modifier = Modifier.padding(
                     start = Sizes.pageMargin,
                     end = Sizes.pageMargin,
@@ -455,20 +454,16 @@ private fun DrawerAppRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
+    ActionRow(
+        label = AppListLogic.displayLabel(entry, customLabels),
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onLongClickLabel = longPressMenuLabel,
+        labelMaxLines = 1,
         shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        ActionRow(
-            label = AppListLogic.displayLabel(entry, customLabels),
-            onClick = onClick,
-            onLongClick = onLongClick,
-            onLongClickLabel = longPressMenuLabel,
-            labelMaxLines = 1,
-            showDivider = showDivider,
-        )
-    }
+        containerColor = MaterialTheme.colorScheme.surface,
+        showDivider = showDivider,
+    )
 }
 
 @Composable
@@ -628,21 +623,14 @@ private fun PillButton(
     }
 }
 
-private fun previewApp(label: String) = AppEntry(
-    label = label,
-    packageName = "com.example.${label.lowercase().filter { it.isLetterOrDigit() }}",
-    className = "com.example.MainActivity",
-    profileKey = "personal",
-)
-
 // Urutan sudah terurut abjad seperti daftar dari repository.
 private val PreviewApps = listOf(
-    previewApp("3D Agile"),
-    previewApp("Chrome"),
-    previewApp("Kalkulator"),
-    previewApp("kamera"),
-    previewApp("Peta"),
-    previewApp("whatsApp"),
+    previewEntry("3D Agile"),
+    previewEntry("Chrome"),
+    previewEntry("Kalkulator"),
+    previewEntry("kamera"),
+    previewEntry("Peta"),
+    previewEntry("whatsApp"),
 )
 
 private val PreviewFavorites = listOf(

@@ -27,6 +27,8 @@ import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
+import id.xypi.data.gated
+import id.xypi.data.hasUsageAccessPermission
 import id.xypi.limit.LimitService
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.theme.XypiFontScaleProvider
@@ -79,7 +81,7 @@ class SettingsActivity : ComponentActivity() {
                     ActivityResultContracts.RequestPermission(),
                 ) { refresh() }
 
-                val uiLoadState = if (settingsLoaded) loadState else AppLoadState.Loading
+                val uiLoadState = loadState.gated(settingsLoaded)
                 val appsForUi = (uiLoadState as? AppLoadState.Loaded)?.apps ?: emptyList()
                 val hiddenKeys = settings.hiddenKeys
                 val visibleApps = remember(appsForUi, hiddenKeys) {

@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +46,7 @@ import id.xypi.ui.components.CheckRow
 import id.xypi.ui.components.GroupedCard
 import id.xypi.ui.components.NoteText
 import id.xypi.ui.components.PageHeader
+import id.xypi.ui.components.PartialAppsBanner
 import id.xypi.ui.components.PrimaryAction
 import id.xypi.ui.components.SectionFooter
 import id.xypi.ui.components.SectionHeader
@@ -55,6 +55,7 @@ import id.xypi.ui.components.TextAction
 import id.xypi.ui.components.ValueRow
 import id.xypi.ui.components.XypiScaffold
 import id.xypi.ui.components.groupedRowShape
+import id.xypi.ui.components.previewEntry
 import id.xypi.ui.theme.Error
 import id.xypi.ui.theme.Ink
 import id.xypi.ui.theme.Link
@@ -375,6 +376,11 @@ private fun AppToggleStep(
                 }
 
                 is AppLoadState.Loaded -> {
+                    if (loadState.partialFailure) {
+                        item {
+                            PartialAppsBanner(onRetry = onRetryLoadApps)
+                        }
+                    }
                     if (apps.isEmpty()) {
                         item {
                             StateMessage(text = stringResource(R.string.drawer_empty))
@@ -437,20 +443,16 @@ private fun OnboardingAppRow(
 ) {
     val latest by rememberUpdatedState(onToggle)
     val stableOnToggle = remember(entry) { { latest(entry) } }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
+    CheckRow(
+        label = label,
+        selected = selected,
+        onClick = stableOnToggle,
+        role = Role.Checkbox,
+        labelMaxLines = 1,
         shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        CheckRow(
-            label = label,
-            selected = selected,
-            onClick = stableOnToggle,
-            role = Role.Checkbox,
-            labelMaxLines = 1,
-            showDivider = showDivider,
-        )
-    }
+        containerColor = MaterialTheme.colorScheme.surface,
+        showDivider = showDivider,
+    )
 }
 
 @Composable

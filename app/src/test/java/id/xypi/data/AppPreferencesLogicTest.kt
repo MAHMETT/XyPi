@@ -85,4 +85,25 @@ class AppPreferencesLogicTest {
         val eight = (1..8).map { "k$it" } + "k1"
         assertEquals((1..7).map { "k$it" }, UserAppSettingsLogic.normalizedFavoriteKeys(eight))
     }
+
+    @Test
+    fun packageOfKeyTakesSegmentBeforeSlash() {
+        assertEquals("com.a", UserAppSettingsLogic.packageOfKey("com.a/Main/UserHandle{0}"))
+        assertEquals("com.a", UserAppSettingsLogic.packageOfKey("com.a"))
+        assertEquals("", UserAppSettingsLogic.packageOfKey(""))
+    }
+
+    @Test
+    fun disturbingPackageNamesDedupesPackagesAcrossProfiles() {
+        val keys = setOf(
+            "com.a/Main/UserHandle{0}",
+            "com.a/Main/UserHandle{10}",
+            "com.b/Main/UserHandle{0}",
+        )
+        assertEquals(
+            setOf("com.a", "com.b"),
+            UserAppSettingsLogic.disturbingPackageNames(keys),
+        )
+        assertEquals(emptySet<String>(), UserAppSettingsLogic.disturbingPackageNames(emptySet()))
+    }
 }

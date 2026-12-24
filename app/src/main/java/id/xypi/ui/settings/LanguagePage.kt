@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,19 +87,15 @@ internal fun LanguagePage(
                 } else {
                     languageTagMatches(selectedLanguageTag, tag)
                 }
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                CheckRow(
+                    label = row.second,
+                    selected = selected,
+                    onClick = { onLanguageChange(tag) },
+                    role = Role.RadioButton,
                     shape = groupedRowShape(index, rows.size),
-                    color = MaterialTheme.colorScheme.surface,
-                ) {
-                    CheckRow(
-                        label = row.second,
-                        selected = selected,
-                        onClick = { onLanguageChange(tag) },
-                        role = Role.RadioButton,
-                        showDivider = index != rows.lastIndex,
-                    )
-                }
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    showDivider = index != rows.lastIndex,
+                )
             }
         }
         item(contentType = "footer") {

@@ -96,7 +96,7 @@ fun HiddenNoLockDialog(
             NoteText(text = stringResource(R.string.hidden_no_lock_body))
         },
         actions = {
-            TextAction(
+            SheetActionRow(
                 label = stringResource(R.string.common_close),
                 onClick = onDismiss,
             )

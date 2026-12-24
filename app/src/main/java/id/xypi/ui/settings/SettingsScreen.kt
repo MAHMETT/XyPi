@@ -18,6 +18,7 @@ import id.xypi.R
 import id.xypi.data.AppEntry
 import id.xypi.data.AppLoadState
 import id.xypi.data.FontSizeOption
+import id.xypi.data.UserAppSettingsLogic
 import id.xypi.ui.components.HiddenNoLockDialog
 import id.xypi.ui.components.PageHeader
 import id.xypi.ui.components.SectionFooter
@@ -135,6 +136,9 @@ private fun SettingsContent(
     modifier: Modifier = Modifier,
 ) {
     var showNoLockDialog by remember { mutableStateOf(false) }
+    val disturbingPackages = remember(disturbingKeys) {
+        UserAppSettingsLogic.disturbingPackageNames(disturbingKeys)
+    }
     val triggerHiddenGate = rememberHiddenGate(
         onOpen = { onPageChange(SettingsPage.Hidden) },
         onNoLock = { showNoLockDialog = true },
@@ -149,30 +153,37 @@ private fun SettingsContent(
                 val title = stringResource(pageTitleRes(page))
                 val onSubpageBack: () -> Unit = { onPageChange(SettingsPage.Menu) }
                 when (page) {
-                    SettingsPage.Limits -> LimitsPage(
+                    SettingsPage.Limits -> AppTogglePage(
                         title = title,
                         onBack = onSubpageBack,
                         helperText = stringResource(R.string.settings_limits_intro),
                         loadState = loadState,
                         apps = apps,
-                        disturbingKeys = disturbingKeys,
                         customLabels = customLabels,
-                        onToggleLimitActive = onToggleLimitActive,
+                        checked = { entry -> entry.packageName in disturbingPackages },
+                        checkedStateTextRes = R.string.status_active,
+                        uncheckedStateTextRes = R.string.status_inactive,
+                        emptyText = stringResource(R.string.drawer_empty),
+                        onToggle = { entry, _ -> onToggleLimitActive(entry) },
                         onRetryLoadApps = onRetryLoadApps,
                         modifier = Modifier.weight(1f),
                     )
 
-                    SettingsPage.Hidden -> HiddenPage(
+                    SettingsPage.Hidden -> AppTogglePage(
                         title = title,
                         onBack = onSubpageBack,
                         helperText = stringResource(R.string.settings_hidden_intro),
                         loadState = loadState,
-                        allApps = allApps,
-                        hiddenKeys = hiddenKeys,
+                        apps = allApps,
                         customLabels = customLabels,
-                        onSetHidden = onSetHidden,
+                        checked = { entry -> entry.identityKey() in hiddenKeys },
+                        checkedStateTextRes = R.string.status_hidden,
+                        uncheckedStateTextRes = R.string.status_visible,
+                        emptyText = stringResource(R.string.drawer_empty),
+                        onToggle = { entry, hidden -> onSetHidden(entry, hidden) },
                         onRetryLoadApps = onRetryLoadApps,
                         modifier = Modifier.weight(1f),
+                        emptyCentered = true,
                     )
 
                     else -> LanguagePage(
@@ -209,7 +220,7 @@ private fun SettingsContent(
                         usageGranted = usageGranted,
                         overlayGranted = overlayGranted,
                         notificationsGranted = notificationsGranted,
-                        limitsCount = apps.count { it.identityKey() in disturbingKeys },
+                        limitsCount = apps.count { it.packageName in disturbingPackages },
                         railSide = railSide,
                         fontSize = fontSize,
                         languageOptions = languageOptions,

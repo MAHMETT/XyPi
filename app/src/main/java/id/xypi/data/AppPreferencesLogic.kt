@@ -1,7 +1,11 @@
 package id.xypi.data
 
 object UserAppSettingsLogic {
-    fun toggledFavorite(current: List<String>, key: String, max: Int = 7): List<String>? =
+    fun toggledFavorite(
+        current: List<String>,
+        key: String,
+        max: Int = AppPreferencesRepository.MAX_FAVORITES,
+    ): List<String>? =
         when {
             key in current -> current - key
             current.size >= max -> null
@@ -22,7 +26,12 @@ object UserAppSettingsLogic {
         if (raw == "left") "left" else "right"
 
     fun normalizedFavoriteKeys(keys: List<String>): List<String> =
-        keys.distinct().take(7)
+        keys.distinct().take(AppPreferencesRepository.MAX_FAVORITES)
+
+    fun packageOfKey(key: String): String = key.substringBefore('/')
+
+    fun disturbingPackageNames(keys: Set<String>): Set<String> =
+        keys.mapTo(mutableSetOf()) { packageOfKey(it) }
 
     fun sanitizedLabel(raw: String): String =
         raw.replace(Regex("[\\t\\n\\r]"), " ").trim()

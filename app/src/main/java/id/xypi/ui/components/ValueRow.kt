@@ -34,15 +34,15 @@ import id.xypi.ui.theme.Secondary
 import id.xypi.ui.theme.Sizes
 import id.xypi.ui.theme.Space
 
+private const val LABEL_MAX_LINES = 2
+
 @Composable
 fun ValueRow(
     label: String,
-    value: String,
+    value: String? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    showChevron: Boolean = true,
-    labelMaxLines: Int = 2,
     expanded: Boolean? = null,
     dropdownMenu: (@Composable () -> Unit)? = null,
     shape: Shape = RectangleShape,
@@ -89,14 +89,14 @@ fun ValueRow(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
             color = if (enabled) Ink else Secondary,
-            maxLines = labelMaxLines,
+            maxLines = LABEL_MAX_LINES,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(Space.xs))
-        if (dropdownMenu != null) {
-            Box {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        val trailing: @Composable () -> Unit = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (value != null) {
                     Text(
                         text = value,
                         style = MaterialTheme.typography.bodyLarge,
@@ -104,29 +104,7 @@ fun ValueRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (showChevron) {
-                        Spacer(Modifier.width(Space.xs))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = Secondary,
-                            modifier = Modifier
-                                .size(Sizes.icon)
-                                .rotate(chevronRotation),
-                        )
-                    }
                 }
-                dropdownMenu()
-            }
-        } else {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyLarge,
-                color = Secondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (showChevron) {
                 Spacer(Modifier.width(Space.xs))
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -137,6 +115,14 @@ fun ValueRow(
                         .rotate(chevronRotation),
                 )
             }
+        }
+        if (dropdownMenu != null) {
+            Box {
+                trailing()
+                dropdownMenu()
+            }
+        } else {
+            trailing()
         }
     }
 }

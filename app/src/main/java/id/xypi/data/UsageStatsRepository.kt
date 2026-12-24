@@ -90,7 +90,7 @@ object UsageStatsLogic {
     }
 
     fun disturbingSeconds(entries: List<PackageSeconds>, disturbingPackages: Set<String>): Long {
-        val targets = disturbingPackages.map { it.substringBefore('/') }.toSet()
+        val targets = UserAppSettingsLogic.disturbingPackageNames(disturbingPackages)
         return entries.filter { it.packageName in targets }.sumOf { it.totalSeconds }
     }
 
@@ -198,6 +198,7 @@ class UsageStatsRepository(
     suspend fun loadSummary(
         range: UsageRange,
         disturbingPackages: Set<String>,
+        customLabels: Map<String, String> = emptyMap(),
     ): UsageStatsSummary = withContext(ioDispatcher) {
         val zone = ZoneId.systemDefault()
         val nowMillis = System.currentTimeMillis()
@@ -250,7 +251,7 @@ class UsageStatsRepository(
         val topApps = top.map { item ->
             AppUsageSummary(
                 packageName = item.packageName,
-                label = labelFor(item.packageName),
+                label = labelFor(item.packageName, customLabels),
                 totalSeconds = item.totalSeconds,
             )
         }
@@ -285,13 +286,9 @@ class UsageStatsRepository(
     }
 
 
-    private fun labelFor(packageName: String): String = try {
-        packageManager.getApplicationLabel(
-            packageManager.getApplicationInfo(packageName, 0),
-        ).toString()
-    } catch (e: Exception) {
-        packageName
-    }
+    private fun labelFor(packageName: String, customLabels: Map<String, String>): String =
+        customLabels.entries.firstOrNull { it.key.startsWith("$packageName/") }?.value
+            ?: resolveApplicationLabel(packageManager, packageName)
 
     companion object {
         private const val TOP_LIMIT = 5

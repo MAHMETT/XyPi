@@ -90,12 +90,6 @@ class AppRepository private constructor(
     // Tidak ada close(): instance tunggal seumur proses (lihat get). Callback & scope
     // mengikuti masa hidup proses launcher yang memang selalu hidup.
 
-    fun refreshAsync() {
-        scope.launch {
-            mutex.withLock { runSweep() }
-        }
-    }
-
     fun retryLoad() {
         scope.launch {
             mutex.withLock {

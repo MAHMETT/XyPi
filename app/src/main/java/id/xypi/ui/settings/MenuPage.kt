@@ -66,7 +66,6 @@ internal fun MenuPage(
         )
         ValueRow(
             label = stringResource(R.string.settings_hidden_title),
-            value = "",
             onClick = onHiddenClick,
         )
     }
