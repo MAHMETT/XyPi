@@ -139,4 +139,15 @@
     <string name="language_search_no_results">Tidak ada bahasa yang cocok.</string>
     <string name="language_fallback_note">Bahasa yang belum didukung memakai bahasa Indonesia.</string>
     <string name="language_api_note">Pilihan bahasa manual tersedia di Android 13 ke atas. Di versi lebih lama, xypi mengikuti bahasa perangkat.</string>
+    <string name="cleaner_title">Pembersih cache</string>
+    <string name="cleaner_list_helper">Total cache %1$s. Hapus centang untuk mengecualikan aplikasi.</string>
+    <string name="cleaner_computing">Menghitung cache...</string>
+    <string name="cleaner_compute_failed">Ukuran cache gagal dihitung.</string>
+    <string name="cleaner_compute_partial">Sebagian ukuran cache tidak dapat dibaca.</string>
+    <string name="cleaner_empty">Tidak ada cache yang perlu dibersihkan.</string>
+    <string name="cleaner_state_included">Ikut dibersihkan</string>
+    <string name="cleaner_state_excluded">Dikecualikan</string>
+    <string name="cleaner_action_clean">Bersihkan</string>
+    <string name="cleaner_usage_gate_body">Untuk menghitung ukuran cache, izinkan akses penggunaan. Data tetap di HP ini.</string>
+    <string name="cleaner_value_unavailable">Tidak tersedia</string>
 </resources>

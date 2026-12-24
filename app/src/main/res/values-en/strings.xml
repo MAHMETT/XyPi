@@ -139,4 +139,15 @@
     <string name="language_search_no_results">No matching languages.</string>
     <string name="language_fallback_note">Unsupported languages use Indonesian.</string>
     <string name="language_api_note">Manual language choice is available on Android 13 and later. On older versions, xypi follows the device language.</string>
+    <string name="cleaner_title">Cache cleaner</string>
+    <string name="cleaner_list_helper">Total cache %1$s. Uncheck an app to exclude it.</string>
+    <string name="cleaner_computing">Calculating cache...</string>
+    <string name="cleaner_compute_failed">Cache size failed to load.</string>
+    <string name="cleaner_compute_partial">Some cache sizes could not be read.</string>
+    <string name="cleaner_empty">No cache to clean.</string>
+    <string name="cleaner_state_included">Will be cleaned</string>
+    <string name="cleaner_state_excluded">Excluded</string>
+    <string name="cleaner_action_clean">Clean</string>
+    <string name="cleaner_usage_gate_body">To calculate cache size, allow usage access. Data stays on this phone.</string>
+    <string name="cleaner_value_unavailable">Unavailable</string>
 </resources>

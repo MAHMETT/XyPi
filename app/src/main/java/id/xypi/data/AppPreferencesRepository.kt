@@ -26,6 +26,7 @@ data class UserAppSettings(
     val favoriteKeys: List<String> = emptyList(),
     val hiddenKeys: Set<String> = emptySet(),
     val disturbingKeys: Set<String> = emptySet(),
+    val cleanerExcludedKeys: Set<String> = emptySet(),
     val customLabels: Map<String, String> = emptyMap(),
     val onboardingCompleted: Boolean = false,
     val railSide: String = "right",
@@ -42,6 +43,7 @@ class AppPreferencesRepository(context: Context) {
     private val favoriteKeysKey = stringPreferencesKey("favorite_keys")
     private val hiddenKeysKey = stringSetPreferencesKey("hidden_keys")
     private val disturbingKeysKey = stringSetPreferencesKey("disturbing_keys")
+    private val cleanerExcludedKeysKey = stringSetPreferencesKey("cleaner_excluded_keys")
     private val customLabelsKey = stringPreferencesKey("custom_labels")
     private val onboardingCompletedKey = booleanPreferencesKey("onboarding_completed")
     private val railSideKey = stringPreferencesKey("rail_side")
@@ -63,6 +65,7 @@ class AppPreferencesRepository(context: Context) {
         favoriteKeys = this[favoriteKeysKey]?.split("\n")?.filter { it.isNotBlank() } ?: emptyList(),
         hiddenKeys = this[hiddenKeysKey].orEmpty(),
         disturbingKeys = this[disturbingKeysKey].orEmpty(),
+        cleanerExcludedKeys = this[cleanerExcludedKeysKey].orEmpty(),
         customLabels = UserAppSettingsLogic.decodeCustomLabels(this[customLabelsKey].orEmpty()),
         onboardingCompleted = this[onboardingCompletedKey] ?: false,
         railSide = UserAppSettingsLogic.normalizedRailSide(this[railSideKey].orEmpty()),
@@ -103,6 +106,14 @@ class AppPreferencesRepository(context: Context) {
         appContext.dataStore.edit { prefs ->
             val current = prefs[disturbingKeysKey].orEmpty()
             prefs[disturbingKeysKey] = if (key in current) current - key else current + key
+        }
+    }
+
+    suspend fun toggleCleanerExcluded(entry: AppEntry) {
+        val key = entry.identityKey()
+        appContext.dataStore.edit { prefs ->
+            val current = prefs[cleanerExcludedKeysKey].orEmpty()
+            prefs[cleanerExcludedKeysKey] = if (key in current) current - key else current + key
         }
     }
 
