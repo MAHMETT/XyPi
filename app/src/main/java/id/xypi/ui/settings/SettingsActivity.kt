@@ -85,9 +85,6 @@ class SettingsActivity : ComponentActivity() {
                 val visibleApps = remember(appsForUi, hiddenKeys) {
                     AppListLogic.visibleApps(appsForUi, hiddenKeys)
                 }
-                val hiddenApps = remember(appsForUi, hiddenKeys) {
-                    appsForUi.filter { it.identityKey() in hiddenKeys }
-                }
 
                 SettingsScreen(
                     usageGranted = usageGranted,
@@ -97,7 +94,6 @@ class SettingsActivity : ComponentActivity() {
                     apps = visibleApps,
                     allApps = appsForUi,
                     hiddenKeys = hiddenKeys,
-                    hiddenCount = hiddenApps.size,
                     disturbingKeys = settings.disturbingKeys,
                     railSide = if (settings.railSide == "left") {
                         AlphabetRailSide.Left

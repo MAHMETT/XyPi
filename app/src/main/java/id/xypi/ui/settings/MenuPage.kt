@@ -29,7 +29,6 @@ internal fun MenuPage(
     overlayGranted: Boolean,
     notificationsGranted: Boolean,
     limitsCount: Int,
-    hiddenCount: Int,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
     languageOptions: List<LanguageOption>,
@@ -67,7 +66,7 @@ internal fun MenuPage(
         )
         ValueRow(
             label = stringResource(R.string.settings_hidden_title),
-            value = stringResource(R.string.settings_limits_count, hiddenCount),
+            value = "",
             onClick = onHiddenClick,
         )
     }
