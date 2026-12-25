@@ -40,4 +40,38 @@ object CleanerListLogic {
 
     fun isCleanable(row: CleanerRow, excludedKeys: Set<String>): Boolean =
         isChecked(row, excludedKeys) && row.cacheBytes != null && row.cacheBytes > 0L
+
+    fun prunePendingVerified(
+        pending: Map<String, Long>,
+        fresh: Map<String, Long?>,
+    ): Map<String, Long> = pending.filter { (packageName, beforeBytes) ->
+        val afterBytes = fresh[packageName]
+        afterBytes == null || afterBytes >= beforeBytes
+    }
+
+    fun mergePolledDropped(
+        fresh: Map<String, Long?>,
+        polledDropped: Map<String, Long>,
+    ): Pair<Map<String, Long?>, Map<String, Long>> {
+        if (polledDropped.isEmpty()) return fresh to emptyMap()
+        val display = fresh.toMutableMap()
+        val remaining = mutableMapOf<String, Long>()
+        for ((packageName, dropped) in polledDropped) {
+            val freshBytes = fresh[packageName]
+            when {
+                freshBytes == null -> {
+                    display[packageName] = null
+                    remaining[packageName] = dropped
+                }
+                freshBytes > dropped -> {
+                    display[packageName] = dropped
+                    remaining[packageName] = dropped
+                }
+                else -> {
+                    display[packageName] = freshBytes
+                }
+            }
+        }
+        return display to remaining
+    }
 }

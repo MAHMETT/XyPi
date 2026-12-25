@@ -105,6 +105,19 @@ class CleanerAutomationLogicTest {
     }
 
     @Test
+    fun waitAppInfoPenyimpananAmpersandCacheLabelClicksStorage() {
+        val action = CleanerAutomationLogic.decide(
+            Step.WAIT_APP_INFO,
+            target,
+            snapshot(
+                node("com.android.chrome"),
+                node("Penyimpanan & cache", clickable = true, enabled = true, visible = true),
+            ),
+        )
+        assertEquals(AutomationAction.ClickStorage("Penyimpanan & cache"), action)
+    }
+
+    @Test
     fun waitAppInfoStoragePresentButNotClickableWaits() {
         val action = CleanerAutomationLogic.decide(
             Step.WAIT_APP_INFO,
@@ -152,13 +165,13 @@ class CleanerAutomationLogicTest {
     }
 
     @Test
-    fun waitStoragePageClearCacheNotVisibleAborts() {
+    fun waitStoragePageClearCacheNotVisibleWaits() {
         val action = CleanerAutomationLogic.decide(
             Step.WAIT_STORAGE_PAGE,
             target,
-            snapshot(node("Clear cache", visible = false)),
+            snapshot(node("Clear cache", clickable = true, enabled = true, visible = false)),
         )
-        assertEquals(AutomationAction.AbortStep("clear-cache-disabled"), action)
+        assertEquals(AutomationAction.Wait, action)
     }
 
     @Test
@@ -201,6 +214,125 @@ class CleanerAutomationLogicTest {
             ),
         )
         assertEquals(AutomationAction.ClickClearCache("Clear cache"), action)
+    }
+
+    @Test
+    fun decideAppInfoUsesRememberedIdentityWhenPackageTextNotVisible() {
+        val snapshotWithStorage = snapshot(node("Storage & cache"))
+        assertEquals(
+            AutomationAction.Wait,
+            CleanerAutomationLogic.decide(Step.WAIT_APP_INFO, target, snapshotWithStorage),
+        )
+        assertEquals(
+            AutomationAction.ClickStorage("Storage & cache"),
+            CleanerAutomationLogic.decide(
+                Step.WAIT_APP_INFO,
+                target,
+                snapshotWithStorage,
+                identityPreviouslyConfirmed = true,
+            ),
+        )
+    }
+
+    @Test
+    fun huntDecisionAppInfoRequiresIdentityAndDetectsStorage() {
+        assertEquals(
+            HuntDecision.None,
+            CleanerAutomationLogic.huntDecision(
+                Step.WAIT_APP_INFO,
+                target,
+                snapshot(node("Chrome")),
+                identityPreviouslyConfirmed = false,
+                storageHuntSawInvisible = false,
+            ),
+        )
+        assertEquals(
+            HuntDecision.None,
+            CleanerAutomationLogic.huntDecision(
+                Step.WAIT_APP_INFO,
+                target,
+                snapshot(node("Chrome"), node("Storage & cache")),
+                identityPreviouslyConfirmed = false,
+                storageHuntSawInvisible = false,
+            ),
+        )
+        assertEquals(
+            HuntDecision.ScrollHuntForward,
+            CleanerAutomationLogic.huntDecision(
+                Step.WAIT_APP_INFO,
+                target,
+                snapshot(node("Something else")),
+                identityPreviouslyConfirmed = true,
+                storageHuntSawInvisible = false,
+            ),
+        )
+        assertEquals(
+            HuntDecision.ScrollHuntForward,
+            CleanerAutomationLogic.huntDecision(
+                Step.WAIT_APP_INFO,
+                target,
+                snapshot(node("com.android.chrome")),
+                identityPreviouslyConfirmed = false,
+                storageHuntSawInvisible = false,
+            ),
+        )
+        assertEquals(
+            HuntDecision.BringStorageIntoView,
+            CleanerAutomationLogic.huntDecision(
+                Step.WAIT_APP_INFO,
+                target,
+                snapshot(node("com.android.chrome"), node("Penyimpanan & cache", visible = false)),
+                identityPreviouslyConfirmed = false,
+                storageHuntSawInvisible = false,
+            ),
+        )
+    }
+
+    @Test
+    fun huntDecisionStoragePageGuardAndRecovery() {
+        assertEquals(
+            HuntDecision.None,
+            CleanerAutomationLogic.huntDecision(
+                Step.WAIT_STORAGE_PAGE,
+                target,
+                snapshot(node("Wrong label"), node("Clear cache", visible = false)),
+                identityPreviouslyConfirmed = true,
+                storageHuntSawInvisible = true,
+            ),
+        )
+        assertEquals(
+            HuntDecision.BringClearIntoView,
+            CleanerAutomationLogic.huntDecision(
+                Step.WAIT_STORAGE_PAGE,
+                target,
+                snapshot(
+                    node("Chrome", visible = true, clickable = false),
+                    node("Clear cache", visible = false),
+                ),
+                identityPreviouslyConfirmed = true,
+                storageHuntSawInvisible = false,
+            ),
+        )
+        assertEquals(
+            HuntDecision.ScrollHuntBackward,
+            CleanerAutomationLogic.huntDecision(
+                Step.WAIT_STORAGE_PAGE,
+                target,
+                snapshot(node("Storage", visible = true, clickable = false)),
+                identityPreviouslyConfirmed = true,
+                storageHuntSawInvisible = true,
+            ),
+        )
+        assertEquals(
+            HuntDecision.ScrollHuntForward,
+            CleanerAutomationLogic.huntDecision(
+                Step.WAIT_STORAGE_PAGE,
+                target,
+                snapshot(node("Chrome", visible = true, clickable = false)),
+                identityPreviouslyConfirmed = true,
+                storageHuntSawInvisible = false,
+            ),
+        )
     }
 
     @Test

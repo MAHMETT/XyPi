@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Process
 import android.os.StatFs
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +27,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import id.xypi.R
 import id.xypi.data.AccessibilityEnabledChecker
 import id.xypi.data.AppListLogic
@@ -48,6 +51,7 @@ import id.xypi.ui.settings.openUsageAccessSettings
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class CleanerActivity : ComponentActivity() {
@@ -87,6 +91,10 @@ class CleanerActivity : ComponentActivity() {
                     var runTotal by rememberSaveable { mutableIntStateOf(0) }
                     var doneStats by remember { mutableStateOf<CleanerDoneStats?>(null) }
                     var consumedFinished by remember { mutableStateOf<List<CleanerRunResult>?>(null) }
+                    // ponytail: in-memory pending re-measure only; process death drops it and next analysis queries fresh stats.
+                    var pendingVerified by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+                    var pendingSinceMs by remember { mutableLongStateOf(0L) }
+                    var polledDropped by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
 
                     DisposableEffect(lifecycleOwner) {
                         val observer = LifecycleEventObserver { _, event ->
@@ -121,13 +129,32 @@ class CleanerActivity : ComponentActivity() {
                             return@LaunchedEffect
                         }
                         computing = true
-                        cacheByPackage = try {
+                        val freshMap = try {
                             storageStatsRepository.cacheBytesByPackage(packagesToMeasure)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             Log.w("XypiCleaner", "cacheBytesByPackage failed", e)
                             null
+                        }
+                        if (freshMap == null) {
+                            cacheByPackage = null
+                        } else {
+                            val (displayMap, remainingDropped) =
+                                CleanerListLogic.mergePolledDropped(freshMap, polledDropped)
+                            cacheByPackage = displayMap
+                            val droppedByAnalysis = buildMap {
+                                for ((packageName, beforeBytes) in pendingVerified) {
+                                    val afterBytes = freshMap[packageName]
+                                    if (afterBytes != null && afterBytes < beforeBytes) {
+                                        put(packageName, afterBytes)
+                                    }
+                                }
+                            }
+                            polledDropped = remainingDropped + droppedByAnalysis
+                            val pruned = CleanerListLogic.prunePendingVerified(pendingVerified, freshMap)
+                            pendingVerified = pruned
+                            if (pruned.isEmpty()) pendingSinceMs = 0L
                         }
                         measuredPackages = packagesToMeasure
                         computing = false
@@ -151,8 +178,22 @@ class CleanerActivity : ComponentActivity() {
                         }
                     }
 
+                    fun recordPending(results: List<CleanerRunResult>) {
+                        val batch = results
+                            .filter { it.status == CleanerRunStatus.VERIFIED_TAP }
+                            .associate { it.target.packageName to (it.target.beforeBytes ?: 0L) }
+                        if (batch.isEmpty()) return
+                        if (pendingSinceMs == 0L) {
+                            pendingSinceMs = SystemClock.elapsedRealtime()
+                        }
+                        pendingVerified = pendingVerified + batch
+                    }
+
                     // Service yang membuka Info aplikasi target pertama dan setiap target berikutnya.
                     fun startRun() {
+                        pendingVerified = emptyMap()
+                        pendingSinceMs = 0L
+                        polledDropped = emptyMap()
                         val baseRows = rows
                         if (baseRows.isEmpty()) return
                         lifecycleScope.launch {
@@ -192,6 +233,61 @@ class CleanerActivity : ComponentActivity() {
                         }
                     }
 
+                    LaunchedEffect(pendingVerified.isNotEmpty(), pendingSinceMs) {
+                        if (pendingVerified.isEmpty()) return@LaunchedEffect
+                        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                            while (pendingVerified.isNotEmpty()) {
+                                if (SystemClock.elapsedRealtime() - pendingSinceMs >= PENDING_POLL_WINDOW_MS) {
+                                    pendingVerified = emptyMap()
+                                    pendingSinceMs = 0L
+                                    break
+                                }
+                                delay(PENDING_POLL_INTERVAL_MS)
+                                if (pendingVerified.isEmpty()) break
+                                if (SystemClock.elapsedRealtime() - pendingSinceMs >= PENDING_POLL_WINDOW_MS) {
+                                    pendingVerified = emptyMap()
+                                    pendingSinceMs = 0L
+                                    break
+                                }
+                                val queryPackages = pendingVerified.keys.toList()
+                                if (queryPackages.isEmpty()) break
+                                val fresh = try {
+                                    storageStatsRepository.cacheBytesByPackage(queryPackages)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    Log.w("XypiCleaner", "poll cacheBytesByPackage failed", e)
+                                    emptyMap()
+                                }
+                                val livePending = pendingVerified
+                                if (livePending.isEmpty()) break
+                                if (fresh.isNotEmpty()) {
+                                    cacheByPackage = (cacheByPackage ?: emptyMap()).let { current ->
+                                        val updated = current.toMutableMap()
+                                        for (packageName in livePending.keys) {
+                                            if (packageName in fresh) updated[packageName] = fresh[packageName]
+                                        }
+                                        updated
+                                    }
+                                }
+                                val droppedNow = buildMap {
+                                    for ((packageName, beforeBytes) in livePending) {
+                                        val afterBytes = fresh[packageName]
+                                        if (afterBytes != null && afterBytes < beforeBytes) {
+                                            put(packageName, afterBytes)
+                                        }
+                                    }
+                                }
+                                if (droppedNow.isNotEmpty()) {
+                                    polledDropped = polledDropped + droppedNow
+                                }
+                                val pruned = CleanerListLogic.prunePendingVerified(livePending, fresh)
+                                pendingVerified = pruned
+                                if (pruned.isEmpty()) pendingSinceMs = 0L
+                            }
+                        }
+                    }
+
                     LaunchedEffect(resumeTick) {
                         if (resumeTick == 0) return@LaunchedEffect
                         val state = CleanerRunCoordinator.state.value
@@ -204,6 +300,7 @@ class CleanerActivity : ComponentActivity() {
                             // Interrupted sengaja tidak auto-start: izin aktif lagi saat kembali
                             // hanya mereset dan menghitung ulang; pengguna menekan Bersihkan lagi.
                             accessibilityEnabled && state is CleanerRunState.Interrupted -> {
+                                recordPending(state.resultsSoFar)
                                 CleanerRunCoordinator.reset()
                                 recomputeTick++
                             }
@@ -215,11 +312,13 @@ class CleanerActivity : ComponentActivity() {
                             is CleanerRunState.Finished -> {
                                 if (consumedFinished !== state.results) {
                                     consumedFinished = state.results
+                                    recordPending(state.results)
                                     doneStats = computeDoneStats(state.results)
                                 }
                             }
                             is CleanerRunState.Stopped -> {
                                 // Stop sengaja tanpa modal (lean terkonfirmasi).
+                                recordPending(state.results)
                                 CleanerRunCoordinator.reset()
                                 recomputeTick++
                             }
@@ -281,7 +380,9 @@ class CleanerActivity : ComponentActivity() {
                             }
                         },
                         onPermissionDismiss = {
-                            if (CleanerRunCoordinator.state.value is CleanerRunState.Interrupted) {
+                            val interrupted = CleanerRunCoordinator.state.value as? CleanerRunState.Interrupted
+                            if (interrupted != null) {
+                                recordPending(interrupted.resultsSoFar)
                                 CleanerRunCoordinator.reset()
                                 recomputeTick++
                             } else {
@@ -319,3 +420,6 @@ private fun computeDoneStats(results: List<CleanerRunResult>): CleanerDoneStats 
         totalCount = results.size,
     )
 }
+
+private const val PENDING_POLL_INTERVAL_MS = 20_000L
+private const val PENDING_POLL_WINDOW_MS = 5 * 60_000L

@@ -38,27 +38,96 @@ sealed interface AutomationAction {
     data object Finish : AutomationAction
 }
 
+sealed interface HuntDecision {
+    data object None : HuntDecision
+    data object BringStorageIntoView : HuntDecision
+    data object BringClearIntoView : HuntDecision
+    data object ScrollHuntForward : HuntDecision
+    data object ScrollHuntBackward : HuntDecision
+}
+
 object CleanerAutomationLogic {
-    private val STORAGE_ENTRY_LABELS = setOf("storage & cache", "storage", "penyimpanan")
-    private val CLEAR_CACHE_LABELS = setOf("clear cache", "hapus cache")
-    private val DENIED_LABELS = setOf("clear storage", "hapus penyimpanan", "hapus data", "delete data")
+    internal val STORAGE_ENTRY_LABELS = setOf(
+        "storage & cache",
+        "penyimpanan & cache",
+        "storage",
+        "penyimpanan",
+    )
+    internal val CLEAR_CACHE_LABELS = setOf("clear cache", "hapus cache")
+    internal val DENIED_LABELS = setOf("clear storage", "hapus penyimpanan", "hapus data", "delete data")
 
     fun buildRunQueue(rows: List<CleanerRow>, excludedKeys: Set<String>): List<CleanerRunTarget> =
         rows.filter { CleanerListLogic.isCleanable(it, excludedKeys) }
             .map { CleanerRunTarget(it.entry.packageName, it.entry.label, it.cacheBytes) }
 
-    fun decide(step: Step, target: CleanerRunTarget, snapshot: ScreenSnapshot): AutomationAction =
+    fun decide(
+        step: Step,
+        target: CleanerRunTarget,
+        snapshot: ScreenSnapshot,
+        identityPreviouslyConfirmed: Boolean = false,
+    ): AutomationAction =
         when (step) {
-            Step.WAIT_APP_INFO -> decideAppInfo(target, snapshot)
+            Step.WAIT_APP_INFO -> decideAppInfo(target, snapshot, identityPreviouslyConfirmed)
             Step.WAIT_STORAGE_PAGE -> decideStoragePage(snapshot)
             else -> AutomationAction.Wait
         }
 
-    private fun decideAppInfo(target: CleanerRunTarget, snapshot: ScreenSnapshot): AutomationAction {
+    fun huntDecision(
+        step: Step,
+        target: CleanerRunTarget,
+        snapshot: ScreenSnapshot,
+        identityPreviouslyConfirmed: Boolean,
+        storageHuntSawInvisible: Boolean,
+    ): HuntDecision = when (step) {
+        Step.WAIT_APP_INFO -> {
+            val identityVisible = snapshot.nodes.any { node ->
+                node.visible && node.text.trim() == target.packageName
+            }
+            if (!identityVisible && !identityPreviouslyConfirmed) {
+                HuntDecision.None
+            } else {
+                val storagePresent = snapshot.nodes.any { node ->
+                    node.normalized() in STORAGE_ENTRY_LABELS
+                }
+                if (storagePresent) HuntDecision.BringStorageIntoView else HuntDecision.ScrollHuntForward
+            }
+        }
+        Step.WAIT_STORAGE_PAGE -> {
+            val pageGuard = snapshot.nodes.any { node ->
+                node.visible && (
+                    node.text.trim() == target.label ||
+                        node.text.trim().equals("Storage", ignoreCase = true)
+                    )
+            }
+            if (!pageGuard) {
+                HuntDecision.None
+            } else {
+                val clearLabelPresent = snapshot.nodes.any { node ->
+                    node.normalized() in CLEAR_CACHE_LABELS
+                }
+                val invisibleCandidate = snapshot.nodes.any { node ->
+                    !node.visible && node.normalized() in CLEAR_CACHE_LABELS
+                }
+                when {
+                    invisibleCandidate -> HuntDecision.BringClearIntoView
+                    !clearLabelPresent && storageHuntSawInvisible -> HuntDecision.ScrollHuntBackward
+                    !clearLabelPresent -> HuntDecision.ScrollHuntForward
+                    else -> HuntDecision.None
+                }
+            }
+        }
+        else -> HuntDecision.None
+    }
+
+    private fun decideAppInfo(
+        target: CleanerRunTarget,
+        snapshot: ScreenSnapshot,
+        identityPreviouslyConfirmed: Boolean,
+    ): AutomationAction {
         val identityVisible = snapshot.nodes.any { node ->
             node.visible && node.text.trim() == target.packageName
         }
-        if (!identityVisible) return AutomationAction.Wait
+        if (!identityVisible && !identityPreviouslyConfirmed) return AutomationAction.Wait
         val storage = snapshot.nodes.firstOrNull { node ->
             val normalized = node.normalized()
             !isDenied(normalized) &&
@@ -75,8 +144,9 @@ object CleanerAutomationLogic {
         }
         if (candidates.isEmpty()) return AutomationAction.Wait
         val actionable = candidates.firstOrNull { it.clickable && it.enabled && it.visible }
-            ?: return AutomationAction.AbortStep("clear-cache-disabled")
-        return AutomationAction.ClickClearCache(actionable.text.trim())
+        if (actionable != null) return AutomationAction.ClickClearCache(actionable.text.trim())
+        if (candidates.any { !it.visible }) return AutomationAction.Wait
+        return AutomationAction.AbortStep("clear-cache-disabled")
     }
 
     fun isTimedOut(stepStartedAtMs: Long, nowMs: Long, step: Step): Boolean {

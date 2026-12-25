@@ -119,4 +119,79 @@ class CleanerListLogicTest {
         assertTrue(CleanerListLogic.isChecked(row, emptySet()))
         assertFalse(CleanerListLogic.isChecked(row, setOf(row.entry.identityKey())))
     }
+
+    @Test
+    fun prunePendingVerifiedKeepsUntilStatsCatchUp() {
+        val pending = mapOf(
+            "com.dropped" to 100L,
+            "com.equal" to 200L,
+            "com.greater" to 300L,
+            "com.null" to 400L,
+            "com.absent" to 500L,
+        )
+        val fresh = mapOf(
+            "com.dropped" to 99L,
+            "com.equal" to 200L,
+            "com.greater" to 301L,
+            "com.null" to null,
+            "com.notPending" to 10L,
+        )
+        assertEquals(
+            mapOf(
+                "com.equal" to 200L,
+                "com.greater" to 300L,
+                "com.null" to 400L,
+                "com.absent" to 500L,
+            ),
+            CleanerListLogic.prunePendingVerified(pending, fresh),
+        )
+        assertEquals(
+            emptyMap<String, Long>(),
+            CleanerListLogic.prunePendingVerified(emptyMap(), mapOf("com.a" to 1L)),
+        )
+    }
+
+    @Test
+    fun mergePolledDroppedProtectsLowerMeasuredValues() {
+        val fresh = mapOf(
+            "com.staleHigher" to 500L,
+            "com.equalDropped" to 100L,
+            "com.lowerFresh" to 50L,
+            "com.nullFresh" to null,
+            "com.notDropped" to 999L,
+            "com.notDroppedNull" to null,
+        )
+        val dropped = mapOf(
+            "com.staleHigher" to 100L,
+            "com.equalDropped" to 100L,
+            "com.lowerFresh" to 100L,
+            "com.nullFresh" to 100L,
+            "com.absentFresh" to 100L,
+        )
+        val (display, remaining) = CleanerListLogic.mergePolledDropped(fresh, dropped)
+        assertEquals(
+            mapOf(
+                "com.staleHigher" to 100L,
+                "com.equalDropped" to 100L,
+                "com.lowerFresh" to 50L,
+                "com.nullFresh" to null,
+                "com.notDropped" to 999L,
+                "com.notDroppedNull" to null,
+                "com.absentFresh" to null,
+            ),
+            display,
+        )
+        assertEquals(
+            mapOf(
+                "com.staleHigher" to 100L,
+                "com.nullFresh" to 100L,
+                "com.absentFresh" to 100L,
+            ),
+            remaining,
+        )
+        assertEquals(
+            fresh to emptyMap<String, Long>(),
+            CleanerListLogic.mergePolledDropped(fresh, emptyMap()),
+        )
+    }
 }
