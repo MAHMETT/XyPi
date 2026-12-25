@@ -21,10 +21,12 @@ internal fun PermissionsPage(
     usageGranted: Boolean,
     overlayGranted: Boolean,
     notificationsGranted: Boolean,
+    accessibilityGranted: Boolean,
     onToggleServiceClick: () -> Unit,
     onUsagePermissionClick: () -> Unit,
     onOverlayPermissionClick: () -> Unit,
     onNotificationsPermissionClick: () -> Unit,
+    onAccessibilityPermissionClick: () -> Unit,
 ) {
     SectionHeader(text = stringResource(R.string.settings_section_service))
     Spacer(Modifier.height(Space.xs))
@@ -62,6 +64,12 @@ internal fun PermissionsPage(
             label = stringResource(R.string.settings_notifications_permission),
             value = permissionStatus(notificationsGranted),
             onClick = onNotificationsPermissionClick,
+            showDivider = true,
+        )
+        ValueRow(
+            label = stringResource(R.string.settings_permission_accessibility),
+            value = permissionStatus(accessibilityGranted),
+            onClick = onAccessibilityPermissionClick,
         )
     }
     Spacer(Modifier.height(Space.xs))

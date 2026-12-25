@@ -1,0 +1,35 @@
+# Panduan Uji Manual Clean Apps (Pembersih cache)
+
+> Status (25 Des 2026): dokumen uji manual T11/T12 Clean Apps. Fitur **ditahan** (belum dirilis) sampai sel di §3 teruji dan gerbang T12/T13 terpenuhi. Jangan mencentang sel tanpa hasil nyata di perangkat; bila ada sel gagal, berhenti dan laporkan ke pemilik.
+
+## 1. Prasyarat dan teardown
+
+- **Perangkat fisik Android** (emulator tidak mewakili Settings/OEM). USB debugging opsional, hanya untuk `adb logcat`, `force-stop`, atau `pm clear`.
+- **xypi tidak perlu jadi launcher default** untuk menguji Clean Apps.
+- Build debug terpasang (`./gradlew assembleDebug`). Izin yang diperlukan:
+  - **Akses penggunaan** (`PACKAGE_USAGE_STATS`) — menghitung ukuran cache; diminta dari halaman Pembersih cache atau "Izin & layanan".
+  - **Aksesibilitas** (`CleanerAccessibilityService`, opsi keempat di "Izin & layanan" dengan hitungan "dari 4") — membuka Info aplikasi dan mengetuk "Hapus cache". Tanpa izin ini, tombol **Bersihkan** membuka modal permintaan izin; setelah izin aktif, run mulai otomatis sekali lewat flag pending.
+  - **Izin tampil di atas aplikasi (overlay) tidak diperlukan untuk widget Cleaner** — widget memakai `TYPE_ACCESSIBILITY_OVERLAY`. Izin overlay tetap dipakai fitur sesi F3.
+- **Locale sistem:** label layanan Settings yang didukung hanya EN/ID ("Storage & cache"/"Storage"/"Penyimpanan", "Clear cache"/"Hapus cache"). Locale lain harus gagal-aman (lihat §3).
+- **Teardown:** hentikan pembersihan (Hentikan), matikan `CleanerAccessibilityService` di Pengaturan Android → Aksesibilitas, cabut akses penggunaan, lalu uninstall xypi bila selesai. Tidak ada data yang keluar dari HP.
+
+## 2. Bukti terjalankan — Redmi 9, Android 13, locale sistem en-US, UI aplikasi Indonesia (24–25 Des 2026)
+
+- [x] (24–25 Des 2026) Analisis daftar: ukuran cache per aplikasi terhitung; total awal yang tampil di daftar **603 MB**.
+- [x] (24–25 Des 2026) Run penuh: aplikasi yang dicentang dibersihkan; modal selesai menampilkan **86,92 MB**, cocok dengan total daftar setelah perbaikan perhitungan.
+- [x] (24–25 Des 2026) Widget terlihat terus di atas layar Settings selama alur berjalan (`TYPE_ACCESSIBILITY_OVERLAY`).
+- [x] (24–25 Des 2026) Jeda dan Lanjutkan lewat widget berfungsi; Hentikan menghentikan run dan kembali ke Pembersih cache.
+- [x] (24–25 Des 2026) Modal selesai: animasi count-up berakhir di nilai akhir yang benar.
+- [x] (24–25 Des 2026) Teks widget berbahasa Indonesia setelah perbaikan locale (pada sistem en-US, UI aplikasi Indonesia).
+
+## 3. Sel belum teruji
+
+- [ ] **Android 16 fisik (minimum S1 + S6):** pasang build debug di perangkat fisik Android 16; beri izin akses penggunaan + aksesibilitas; buka Pembersih cache dan tunggu analisis. Tekan **Bersihkan** untuk minimal satu aplikasi dengan cache > 0 (**S1**: satu klik "Clear cache") — verifikasi Info aplikasi terbuka, teks nama paket target terlihat, dan yang diketuk adalah "Clear cache" (bukan "Clear storage"). Lalu centang beberapa aplikasi dan jalankan satu loop penuh berurutan (**S6**: loop beberapa aplikasi sampai selesai/berhenti). Catat: versi Android, paket Settings, locale, hasil tiap aplikasi (berhasil/timeout/dilewati), dan apakah widget tetap terlihat di atas Settings.
+- [ ] **Samsung/OneUI:** pasang build debug di perangkat Samsung OneUI; beri izin akses penggunaan + aksesibilitas; jalankan analisis lalu pembersihan 1–2 aplikasi. Catat nama paket Settings yang terbuka (mis. dari `adb shell dumpsys activity activities` atau logcat), label yang terlihat, dan apakah ada tap "Clear cache" atau semua dilewati fail-closed karena paket Settings bukan `com.android.settings`. Pastikan tidak pernah ada tap ke "Clear storage"/hapus data. Catat hasil per aplikasi dan modal selesai.
+- [ ] **Locale sistem Indonesia:** ubah bahasa sistem perangkat ke Bahasa Indonesia; buka Pembersih cache dan jalankan pembersihan minimal satu aplikasi. Verifikasi label yang dibaca adalah **"Penyimpanan"** dan **"Hapus cache"** (bukan "Hapus data"/"Hapus penyimpanan"). Catat nama paket Settings, label aktual yang tampil di perangkat (catat juga bila berbeda, mis. "Penyimpanan & cache"), dan hasil per aplikasi.
+- [ ] **TalkBack aktif saat run:** aktifkan TalkBack, pastikan layanan aksesibilitas xypi tetap aktif (catat bila sistem membatasi/mematikannya); jalankan pembersihan beberapa aplikasi. Verifikasi widget terbaca (status, tombol Jeda/Hentikan/Lanjutkan dapat difokuskan dan diaktifkan), modal selesai terbaca, dan run tidak macet. Catat hasil per aplikasi dan kendala fokus/pengumuman.
+- [ ] **Font 200% + "Sangat besar":** set skala font sistem 200% (Pengaturan → Tampilan → Ukuran font terbesar, atau `adb shell settings put system font_scale 2.0`) dan pilih Pengaturan xypi → Ukuran font → **"Sangat besar"**. Periksa daftar Pembersih cache (nama + ukuran + checkbox), widget melayang (teks/progress/tombol), modal izin, dan modal selesai: tidak ada teks terpotong/tumpang-tindih dan tombol tetap bisa diketuk. Catat temuan, lalu kembalikan skala font.
+- [ ] **Seret widget + clamp:** mulai run yang cukup lama; seret widget ke keempat tepi/sudut layar (termasuk area status bar/navigation bar). Verifikasi widget tidak keluar layar (margin 8 dp), tetap bisa diseret, dan tombol tetap berfungsi. Catat posisi ekstrem dan hasil.
+- [ ] **Kill process di tengah run:** mulai run; saat widget berjalan, jalankan `adb shell am force-stop id.xypi` (atau Pengaturan → Aplikasi → xypi → Hentikan paksa); buka lagi xypi dan Pembersih cache. Diharapkan: relaunch menunjukkan keadaan abort (tidak melanjutkan run), widget hilang, tidak ada tap lanjutan, dan tidak ada modal selesai palsu. Catat tampilan persisnya (Idle, modal izin, atau lain), serta apakah izin aksesibilitas masih aktif setelah force-stop.
+- [ ] **Baris langkah 4 onboarding (visual):** **Peringatan: hapus data xypi bersifat destruktif** — semua preferensi (favorit, aplikasi tersembunyi/pengganggu, pengecualian cache, sesi, status onboarding) hilang dan tidak bisa dibatalkan. Lakukan hanya di perangkat uji atau setelah backup yang disetujui. Langkah: Pengaturan Android → Aplikasi → xypi → Penyimpanan → **Hapus data** (atau `adb shell pm clear id.xypi`), buka xypi, lanjut sampai langkah 4 "Aktifkan batas waktu". Verifikasi ada **4 baris**: "Izin akses penggunaan", "Izin tampil di atas aplikasi", "Izin notifikasi", dan "Aksesibilitas", masing-masing dengan status "Aktif"/"Mati", dan teks kekurangan izin menghitung dari 4. Catat tampilan (termasuk dengan font besar) dan hasil.
+- [ ] **Label mismatch locale ketiga / fail-closed (mis. Deutsch):** label EN/ID sudah tercakup di atas. Ubah bahasa sistem ke Deutsch (atau locale lain di luar EN/ID), buka Pembersih cache, dan jalankan pembersihan minimal satu aplikasi. Diharapkan: layanan tidak menemukan label yang didukung (mis. "Speicher"/"Cache leeren"), tidak mengetuk apa pun (terutama tidak mengetuk "Daten löschen"/Clear storage), target gagal/dilewati setelah timeout, dan modal selesai melaporkan 0/tidak ada cache dibersihkan. Catat paket Settings, label aktual, durasi timeout, dan hasil.

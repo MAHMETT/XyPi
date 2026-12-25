@@ -17,7 +17,8 @@ tools/check_i18n.py  # validasi kelengkapan string/plural antar-locale
 ```
 
 ## Aturan wajib
-- Dilarang: izin `INTERNET`, `QUERY_ALL_PACKAGES`, AccessibilityService, analytics, ikon aplikasi di UI.
+- Dilarang: izin `INTERNET`, `QUERY_ALL_PACKAGES`, analytics, ikon aplikasi di UI, dan AccessibilityService kecuali pengecualian berikut.
+  - **Pengecualian AccessibilityService (Clean Apps):** hanya untuk Clean Apps atas inisiasi pengguna, terbatas pada mengklik Clear cache (bukan Clear storage/data) di Info aplikasi aplikasi yang dipilih pengguna pada paket Settings terverifikasi; wajib berhenti pada ketidakcocokan identitas/label, timeout, izin dicabut, atau proses mati; layanan dilarang membaca layar di luar paket target, mencatat atau mengirim isi layar, mengambil tangkapan layar, atau bertindak tanpa interaksi awal pengguna; pengecualian ditinjau ulang sebelum rilis publik/Play dan tidak berlaku otomatis untuk kegunaan lain.
 - Library atau izin baru harus disetujui manusia.
 - Warna, ukuran, dan font hanya dari `ui/theme`.
 - Sumber string di `values/strings.xml`, bahasa Indonesia sebagai fallback terakhir; terjemahan di `values-<locale>/`, hanya dirilis jika lengkap dan direview native sesuai `docs/i18n-inventory.md`; string UI baru ditambahkan ke sumber Indonesia dulu, lalu diterjemahkan per batch; `app_name` ("xypi") tidak diterjemahkan.

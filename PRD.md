@@ -16,7 +16,7 @@ Mahasiswa sering membuka HP tanpa tujuan, lalu tertahan di video pendek atau med
 ## 3. Bukan tujuan (v1)
 | Tidak dikerjakan | Alasan |
 |---|---|
-| Blokir Reels/Shorts di dalam aplikasi | Butuh AccessibilityService, berisiko di review Play |
+| Blokir Reels/Shorts di dalam aplikasi | Butuh AccessibilityService, berisiko di review Play. Catatan (25 Des 2026): AccessibilityService kini dipakai **hanya** untuk Clean Apps di bawah pengecualian `AGENTS.md`; risiko deklarasi Play tetap ada dan v1 Clean Apps ditahan (belum dirilis) |
 | iOS | Tidak mengizinkan launcher pengganti |
 | Akun, sinkronisasi, backend | Bertentangan dengan ringan dan privat |
 | Widget, tema warna, ikon | Di luar arah produk |
@@ -75,6 +75,14 @@ Mahasiswa sering membuka HP tanpa tujuan, lalu tertahan di video pendek atau med
 - [x] Halaman Waktu layar: total rentang, tren 7 hari, aplikasi teratas (donut + legenda), dan porsi aplikasi pengganggu (gauge + legenda), semua grayscale.
 - [x] Rentang pilihan: 1 jam, 3 jam, 12 jam, 24 jam terakhir, kemarin, 7 hari, 30 hari. Label durasi memakai plural yang benar per locale.
 
+### F8. Pembersih cache / Clean Apps (25 Des 2026, keputusan pemilik; v1 ditahan)
+- [x] Ikon pembersih di pill layar utama membuka halaman "Pembersih cache": analisis `StorageStats` per paket aplikasi terlihat (berurutan, bisa beberapa detik; angka dapat tertinggal beberapa menit dari keadaan sebenarnya).
+- [x] Daftar aplikasi launchable urut cache terbesar dulu, dengan checkbox "Ikut dibersihkan"/"Dikecualikan"; v1 hanya profil utama (profil kerja tidak ikut).
+- [x] "Bersihkan" memakai `CleanerAccessibilityService` di bawah pengecualian `AGENTS.md` (izin aksesibilitas adalah opsi keempat di "Izin & layanan", hitung "dari 4"; tanpa izin, tombol membuka modal permintaan izin; auto-start sekali lewat flag pending setelah izin aktif): membuka Info aplikasi (Settings) per aplikasi dan mengetuk "Clear cache" secara fail-closed — teks nama paket target wajib terlihat sebelum mengetuk, "Clear storage"/hapus data ditolak, berhenti pada ketidakcocokan identitas/label, timeout, izin dicabut, atau proses mati.
+- [x] Widget melayang (`TYPE_ACCESSIBILITY_OVERLAY`, tanpa izin overlay) menampilkan progres dan tombol Hentikan/Jeda/Lanjutkan, dapat diseret; selesai/berhenti mengembalikan ke Pembersih cache. Hentikan tidak memunculkan modal selesai.
+- [x] Modal selesai: total "dibersihkan" = jumlah ukuran saat penyegaran awal untuk tap terverifikasi (aproksimasi; `StorageStats` dapat tertinggal sehingga tidak mengukur ulang di akhir) dan ruang kosong `StatFs`.
+- [x] Batasan v1: paket Settings terverifikasi hanya `com.android.settings` (paket Settings OEM lain gagal-aman dilewati), label layanan hanya locale sistem Indonesia/Inggris (locale lain gagal-aman); sel Android 16, Samsung/OneUI, dan locale Indonesia belum diuji di perangkat; risiko deklarasi Play tetap ada; v1 **ditahan** (belum dirilis) sesuai keputusan pemilik.
+
 ## 6. P1 / P2
 - P1: jadwal fokus, cadangan lokal. (Statistik Waktu layar, pencarian, dan ukuran teks sudah diimplementasikan lewat revisi Desember 2026; lihat F1, F6, F7.)
 - P2: mode ketat, Pro sekali bayar. Bahasa: lihat F6.
@@ -83,7 +91,7 @@ Mahasiswa sering membuka HP tanpa tujuan, lalu tertahan di video pendek atau med
 - Kotlin, Jetpack Compose, DataStore. **Tidak ada Room** dan tanpa framework DI. Dua modul Gradle: `:app` dan `:macrobenchmark`. `minSdk 26`, `targetSdk 36`, `compileSdk 37` (minor 2), Java/Kotlin 17. R8 + resource shrinking untuk rilis; build type `benchmark` (non-debuggable, tanda tangan debug) untuk Macrobenchmark.
 - Daftar aplikasi: `LauncherApps` dengan cache disk+memori dan delta per paket; deklarasi `<queries>` MAIN/LAUNCHER, tanpa `QUERY_ALL_PACKAGES`.
 - Batas waktu/sesi: `UsageStatsManager` (Usage Access), overlay (`SYSTEM_ALERT_WINDOW`), foreground service tipe `specialUse` yang perlu dijelaskan saat review Play.
-- Tanpa izin `INTERNET`. Izin yang ada persis lima: `PACKAGE_USAGE_STATS`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`.
+- Tanpa izin `INTERNET` dan `QUERY_ALL_PACKAGES`. Izin yang ada persis lima `uses-permission`: `PACKAGE_USAGE_STATS`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`; `BIND_ACCESSIBILITY_SERVICE` adalah izin bind milik `CleanerAccessibilityService` (bukan `uses-permission`), hanya untuk pengecualian Clean Apps di `AGENTS.md`.
 - Locale: sumber string Indonesia di `values/` (fallback terakhir), terjemahan di `values-<locale>/`; filter locale build saat ini `in,en` dengan locale config tergenerate. Locale hanya dirilis jika lengkap dan direview native (gate `docs/i18n-inventory.md`); validasi `python3 tools/check_i18n.py .`
 
 ## 8. Metrik

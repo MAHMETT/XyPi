@@ -37,6 +37,7 @@ import id.xypi.data.UserAppSettingsLogic
 import id.xypi.data.gated
 import id.xypi.limit.ExemptPackages
 import id.xypi.limit.LimitService
+import id.xypi.ui.cleaner.CleanerActivity
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.drawer.AppDrawerScreen
 import id.xypi.ui.home.AppContextMenuSheet
@@ -203,6 +204,9 @@ class MainActivity : ComponentActivity() {
                         showSearchBar = settings.showSearchBar,
                         onOpenStats = {
                             startActivity(Intent(this, StatsActivity::class.java))
+                        },
+                        onOpenCleaner = {
+                            startActivity(Intent(this, CleanerActivity::class.java))
                         },
                         modifier = Modifier.fillMaxSize(),
                         railSide = if (settings.railSide == "left") {

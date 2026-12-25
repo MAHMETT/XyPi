@@ -23,6 +23,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -140,6 +141,7 @@ fun AppDrawerScreen(
     onAppLongPress: (AppEntry) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
+    onOpenCleaner: () -> Unit,
     modifier: Modifier = Modifier,
     railSide: AlphabetRailSide = AlphabetRailSide.Right,
 ) {
@@ -418,6 +420,10 @@ fun AppDrawerScreen(
                     pillExpanded = false
                     onOpenStats()
                 },
+                onOpenCleaner = {
+                    pillExpanded = false
+                    onOpenCleaner()
+                },
                 onOpenSettings = {
                     pillExpanded = false
                     onOpenSettings()
@@ -472,6 +478,7 @@ private fun DrawerPill(
     onExpandedChange: (Boolean) -> Unit,
     onOpenHidden: () -> Unit,
     onOpenStats: () -> Unit,
+    onOpenCleaner: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     animationsEnabled: Boolean = true,
@@ -557,6 +564,14 @@ private fun DrawerPill(
                         }
                     }
                 }
+                val cleanerDescription = stringResource(R.string.cleaner_title)
+                PillButton(
+                    onClick = onOpenCleaner,
+                    enabled = settled,
+                    modifier = Modifier.semantics { contentDescription = cleanerDescription },
+                ) {
+                    CleanerGlyph()
+                }
                 PillDivider()
                 PillButton(
                     onClick = onOpenSettings,
@@ -570,6 +585,33 @@ private fun DrawerPill(
                         modifier = Modifier.size(Sizes.icon),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CleanerGlyph() {
+    // Sapu mini: gagang dan tiga bulu membulat, Ink saja; beda dari batang grafik Waktu layar.
+    Column(
+        modifier = Modifier.size(Sizes.icon),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(8.dp)
+                .background(Ink, RoundedCornerShape(percent = 50)),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+            repeat(3) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(6.dp)
+                        .background(Ink, RoundedCornerShape(percent = 50)),
+                )
             }
         }
     }
@@ -656,6 +698,7 @@ private fun AppDrawerPreviewContent() {
         onAppLongPress = {},
         onOpenSettings = {},
         onOpenStats = {},
+        onOpenCleaner = {},
     )
 }
 
@@ -675,6 +718,7 @@ private fun AppDrawerPreviewFailed() {
             onAppLongPress = {},
             onOpenSettings = {},
             onOpenStats = {},
+            onOpenCleaner = {},
         )
     }
 }
@@ -714,6 +758,7 @@ private fun DrawerPillPreviewContent(
                     onExpandedChange = {},
                     onOpenHidden = {},
                     onOpenStats = {},
+                    onOpenCleaner = {},
                     onOpenSettings = {},
                 )
             }
@@ -721,25 +766,25 @@ private fun DrawerPillPreviewContent(
     }
 }
 
-@Preview(showBackground = true, widthDp = 260, heightDp = 80)
+@Preview(showBackground = true, widthDp = 300, heightDp = 80)
 @Composable
 private fun DrawerPillPreviewCollapsed() {
     DrawerPillPreviewContent(expanded = false)
 }
 
-@Preview(showBackground = true, widthDp = 260, heightDp = 80)
+@Preview(showBackground = true, widthDp = 300, heightDp = 80)
 @Composable
 private fun DrawerPillPreviewExpanded() {
     DrawerPillPreviewContent(expanded = true)
 }
 
-@Preview(showBackground = true, widthDp = 260, heightDp = 80, fontScale = 2f)
+@Preview(showBackground = true, widthDp = 300, heightDp = 80, fontScale = 2f)
 @Composable
 private fun DrawerPillPreviewExpandedLargeFont() {
     DrawerPillPreviewContent(expanded = true)
 }
 
-@Preview(showBackground = true, widthDp = 260, heightDp = 80)
+@Preview(showBackground = true, widthDp = 300, heightDp = 80)
 @Composable
 private fun DrawerPillPreviewExpandedExtraLarge() {
     DrawerPillPreviewContent(expanded = true, fontSize = FontSizeOption.ExtraLarge)

@@ -76,6 +76,12 @@
             android:label="@string/app_name"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
+        <activity
+            android:name=".ui.cleaner.CleanerActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
         <service
             android:name=".limit.LimitService"
             android:exported="false"
@@ -83,6 +89,19 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Memantau aplikasi di depan untuk menampilkan layar batas waktu pada uji prototipe T1" />
+        </service>
+
+        <service
+            android:name=".limit.CleanerAccessibilityService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/cleaner_accessibility_service" />
         </service>
     </application>
 

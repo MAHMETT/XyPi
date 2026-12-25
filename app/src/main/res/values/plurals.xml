@@ -6,4 +6,10 @@
     <plurals name="duration_minutes">
         <item quantity="other">%1$d menit</item>
     </plurals>
+    <plurals name="cleaner_access_interrupted">
+        <item quantity="other">Layanan aksesibilitas tidak aktif. Pembersihan berhenti di %1$d dari %2$d aplikasi.</item>
+    </plurals>
+    <plurals name="cleaner_done_partial">
+        <item quantity="other">%1$d dari %2$d aplikasi tidak dapat dibersihkan.</item>
+    </plurals>
 </resources>

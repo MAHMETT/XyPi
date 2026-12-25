@@ -1,6 +1,7 @@
 package id.xypi.ui.settings
 
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -24,12 +25,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import id.xypi.data.AccessibilityEnabledChecker
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.data.gated
 import id.xypi.data.hasUsageAccessPermission
+import id.xypi.limit.CleanerAccessibilityService
 import id.xypi.ui.theme.XypiFontScaleProvider
 import id.xypi.ui.theme.XypiTheme
 import kotlinx.coroutines.launch
@@ -58,12 +61,16 @@ class OnboardingActivity : ComponentActivity() {
                 var usageGranted by remember { mutableStateOf(hasUsageAccessPermission()) }
                 var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
                 var notificationsGranted by remember { mutableStateOf(hasNotificationPermission()) }
+                var accessibilityGranted by remember {
+                    mutableStateOf(isAccessibilityServiceEnabled(context))
+                }
 
                 fun refresh() {
                     isDefaultLauncher = checkDefaultLauncher()
                     usageGranted = hasUsageAccessPermission()
                     overlayGranted = Settings.canDrawOverlays(context)
                     notificationsGranted = hasNotificationPermission()
+                    accessibilityGranted = isAccessibilityServiceEnabled(context)
                 }
 
                 DisposableEffect(lifecycleOwner) {
@@ -117,6 +124,7 @@ class OnboardingActivity : ComponentActivity() {
                     usageGranted = usageGranted,
                     overlayGranted = overlayGranted,
                     notificationsGranted = notificationsGranted,
+                    accessibilityGranted = accessibilityGranted,
                     onRequestDefaultLauncher = { requestDefault() },
                     onUsagePermissionClick = { openUsageAccessSettings() },
                     onOverlayPermissionClick = { openOverlaySettings() },
@@ -125,6 +133,7 @@ class OnboardingActivity : ComponentActivity() {
                             notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
                     },
+                    onAccessibilityPermissionClick = { openAccessibilitySettings() },
                     onFinish = { favoriteKeys, disturbingKeys ->
                         lifecycleScope.launch {
                             preferences.replaceFavorites(favoriteKeys)
@@ -151,6 +160,12 @@ class OnboardingActivity : ComponentActivity() {
         return resolved?.activityInfo?.packageName == packageName
     }
 }
+
+private fun isAccessibilityServiceEnabled(context: Context): Boolean =
+    AccessibilityEnabledChecker.isEnabled(
+        context,
+        ComponentName(context, CleanerAccessibilityService::class.java),
+    )
 
 internal fun Context.hasNotificationPermission(): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
