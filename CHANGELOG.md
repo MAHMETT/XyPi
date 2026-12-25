@@ -4,6 +4,16 @@ This changelog is written for everyone, not only developers. It records what cha
 
 ## Unreleased
 
+## v0.9.0 - 2026-12-25
+
+### Cache cleaner
+
+- A new **Cache cleaner** page opens from the floating pill. It measures each app's cache size (largest first), so you can see what is using space before cleaning anything. Uncheck an app to exclude it; excluded apps stay in the list.
+- Cleaning is optional and manual-first: with the accessibility service off, the cleaner page explains the permission and asks for it in a dialog. The accessibility option also appears in Settings under Permissions & services.
+- When you tap Clean, xypi opens each selected app's system info page in turn and taps **Clear cache** there. It only taps after confirming the page belongs to the selected app, and it never taps "Clear storage". A small floating widget stays on screen during cleaning, showing progress with Pause/Continue and Stop buttons; you can drag it out of the way.
+- When everything is done, xypi returns to the cleaner page and shows a summary: the total cache size cleaned (counted from the sizes measured just before the run, for apps whose Clear cache tap was verified) and the free storage left.
+- Cache sizes come from Android's own statistics, which can lag a few minutes behind reality. Right after cleaning, an app's number in the list may therefore still look old; reopening the cleaner page later shows the updated values.
+
 ## v0.8.1 - 2026-12-24
 
 ### Search and design
