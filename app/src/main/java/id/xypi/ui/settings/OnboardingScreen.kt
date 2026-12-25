@@ -75,10 +75,12 @@ fun OnboardingScreen(
     usageGranted: Boolean,
     overlayGranted: Boolean,
     notificationsGranted: Boolean,
+    accessibilityGranted: Boolean,
     onRequestDefaultLauncher: () -> Unit,
     onUsagePermissionClick: () -> Unit,
     onOverlayPermissionClick: () -> Unit,
     onNotificationsPermissionClick: () -> Unit,
+    onAccessibilityPermissionClick: () -> Unit,
     onFinish: (favoriteKeys: List<String>, disturbingKeys: Set<String>) -> Unit,
     loadState: AppLoadState,
     onRetryLoadApps: () -> Unit,
@@ -99,6 +101,7 @@ fun OnboardingScreen(
         usageGranted = usageGranted,
         overlayGranted = overlayGranted,
         notificationsGranted = notificationsGranted,
+        accessibilityGranted = accessibilityGranted,
         favoriteKeys = favoriteKeys,
         disturbingKeys = disturbingKeys,
         favoritesLimitReached = favoriteLimitReached,
@@ -106,6 +109,7 @@ fun OnboardingScreen(
         onUsageClick = onUsagePermissionClick,
         onOverlayClick = onOverlayPermissionClick,
         onNotificationsClick = onNotificationsPermissionClick,
+        onAccessibilityClick = onAccessibilityPermissionClick,
         onToggleFavorite = { entry ->
             val updated = UserAppSettingsLogic.toggledFavorite(
                 favoriteKeys,
@@ -141,12 +145,14 @@ internal fun OnboardingContent(
     usageGranted: Boolean,
     overlayGranted: Boolean,
     notificationsGranted: Boolean,
+    accessibilityGranted: Boolean,
     favoriteKeys: List<String>,
     disturbingKeys: Set<String>,
     onDefaultClick: () -> Unit,
     onUsageClick: () -> Unit,
     onOverlayClick: () -> Unit,
     onNotificationsClick: () -> Unit,
+    onAccessibilityClick: () -> Unit,
     onToggleFavorite: (AppEntry) -> Unit,
     onToggleDisturbing: (AppEntry) -> Unit,
     onBack: () -> Unit,
@@ -216,9 +222,11 @@ internal fun OnboardingContent(
                 usageGranted = usageGranted,
                 overlayGranted = overlayGranted,
                 notificationsGranted = notificationsGranted,
+                accessibilityGranted = accessibilityGranted,
                 onUsageClick = onUsageClick,
                 onOverlayClick = onOverlayClick,
                 onNotificationsClick = onNotificationsClick,
+                onAccessibilityClick = onAccessibilityClick,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -460,12 +468,19 @@ private fun LimitsStep(
     usageGranted: Boolean,
     overlayGranted: Boolean,
     notificationsGranted: Boolean,
+    accessibilityGranted: Boolean,
     onUsageClick: () -> Unit,
     onOverlayClick: () -> Unit,
     onNotificationsClick: () -> Unit,
+    onAccessibilityClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val missingCount = listOf(usageGranted, overlayGranted, notificationsGranted).count { !it }
+    val missingCount = listOf(
+        usageGranted,
+        overlayGranted,
+        notificationsGranted,
+        accessibilityGranted,
+    ).count { !it }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -492,6 +507,12 @@ private fun LimitsStep(
                 label = stringResource(R.string.settings_notifications_permission),
                 value = permissionStatus(notificationsGranted),
                 onClick = onNotificationsClick,
+                showDivider = true,
+            )
+            ValueRow(
+                label = stringResource(R.string.settings_permission_accessibility),
+                value = permissionStatus(accessibilityGranted),
+                onClick = onAccessibilityClick,
             )
         }
         Spacer(Modifier.height(Space.md))
@@ -537,6 +558,7 @@ private fun OnboardingPreviewContent(
         usageGranted = true,
         overlayGranted = false,
         notificationsGranted = true,
+        accessibilityGranted = false,
         favoriteKeys = favoriteKeys,
         disturbingKeys = disturbingKeys,
         favoritesLimitReached = favoritesLimitReached,
@@ -544,6 +566,7 @@ private fun OnboardingPreviewContent(
         onUsageClick = {},
         onOverlayClick = {},
         onNotificationsClick = {},
+        onAccessibilityClick = {},
         onToggleFavorite = {},
         onToggleDisturbing = {},
         onBack = {},

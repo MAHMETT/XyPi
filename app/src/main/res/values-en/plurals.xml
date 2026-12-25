@@ -8,4 +8,12 @@
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
+    <plurals name="cleaner_access_interrupted">
+        <item quantity="one">Accessibility service is off. Cleaning stopped at %1$d of %2$d app.</item>
+        <item quantity="other">Accessibility service is off. Cleaning stopped at %1$d of %2$d apps.</item>
+    </plurals>
+    <plurals name="cleaner_done_partial">
+        <item quantity="one">%1$d of %2$d app could not be cleaned.</item>
+        <item quantity="other">%1$d of %2$d apps could not be cleaned.</item>
+    </plurals>
 </resources>

@@ -87,6 +87,7 @@
     <string name="settings_usage_permission">Izin akses penggunaan</string>
     <string name="settings_overlay_permission">Izin tampil di atas aplikasi</string>
     <string name="settings_notifications_permission">Izin notifikasi</string>
+    <string name="settings_permission_accessibility">Aksesibilitas</string>
     <string name="settings_menu_font_size">Ukuran font</string>
     <string name="settings_font_size_body">Tampilan teks di seluruh xypi.</string>
     <string name="font_size_small">Kecil</string>
@@ -97,7 +98,7 @@
     <string name="settings_font_size_preview_app_name">WhatsApp</string>
     <string name="settings_font_size_preview_body">Aplikasi favorit tampil di sini.</string>
     <string name="settings_limits_count">%1$d aplikasi</string>
-    <string name="settings_permissions_summary">%1$d dari 3 aktif</string>
+    <string name="settings_permissions_summary">%1$d dari 4 aktif</string>
     <string name="drawer_search_hint">Cari aplikasi</string>
     <string name="drawer_search_clear">Hapus pencarian</string>
     <string name="settings_search_bar">Kolom pencarian</string>
@@ -150,4 +151,23 @@
     <string name="cleaner_action_clean">Bersihkan</string>
     <string name="cleaner_usage_gate_body">Untuk menghitung ukuran cache, izinkan akses penggunaan. Data tetap di HP ini.</string>
     <string name="cleaner_value_unavailable">Tidak tersedia</string>
+    <string name="cleaner_permission_title">Izin aksesibilitas dibutuhkan</string>
+    <string name="cleaner_access_gate_body">Untuk membersihkan cache tanpa membuka tiap aplikasi, aktifkan layanan aksesibilitas xypi. Data tetap di HP ini.</string>
+    <string name="cleaner_access_gate_does">Saat berjalan, xypi membaca layar Info aplikasi dan mengetuk Hapus cache untuk aplikasi yang dicentang. xypi tidak membaca layar aplikasi lain.</string>
+    <string name="cleaner_access_gate_warning">Android menampilkan peringatan bahwa xypi dapat melihat isi layar. Peringatan itu bawaan sistem untuk semua layanan aksesibilitas.</string>
+    <string name="cleaner_access_gate_control">Pembersihan bisa dihentikan kapan saja dari xypi. Layanan bisa dimatikan kapan saja di Pengaturan sistem, menu Aksesibilitas.</string>
+    <string name="cleaner_access_gate_action">Buka Pengaturan Aksesibilitas</string>
+    <string name="cleaner_running">Membersihkan %1$d dari %2$d...</string>
+    <string name="cleaner_paused">Dijeda di %1$d dari %2$d.</string>
+    <string name="cleaner_action_resume">Lanjutkan</string>
+    <string name="cleaner_action_stop">Hentikan</string>
+    <string name="cleaner_widget_resume_description">Lanjutkan pembersihan</string>
+    <string name="cleaner_widget_pause_description">Jeda pembersihan</string>
+    <string name="cleaner_widget_stop_description">Hentikan pembersihan</string>
+    <string name="cleaner_action_pause">Jeda</string>
+    <string name="cleaner_done_title">Pembersihan selesai</string>
+    <string name="cleaner_done_none_title">Tidak ada cache yang dibersihkan</string>
+    <string name="cleaner_done_cleaned_label">Ukuran cache yang dibersihkan</string>
+    <string name="cleaner_done_free_label">Ruang penyimpanan kosong</string>
+    <string name="common_cancel">Batal</string>
 </resources>

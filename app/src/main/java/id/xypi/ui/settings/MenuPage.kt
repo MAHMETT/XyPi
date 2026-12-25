@@ -28,6 +28,7 @@ internal fun MenuPage(
     usageGranted: Boolean,
     overlayGranted: Boolean,
     notificationsGranted: Boolean,
+    accessibilityGranted: Boolean,
     limitsCount: Int,
     railSide: AlphabetRailSide,
     fontSize: FontSizeOption,
@@ -40,7 +41,12 @@ internal fun MenuPage(
     onRailSideChange: (AlphabetRailSide) -> Unit,
 ) {
     var railExpanded by remember { mutableStateOf(false) }
-    val activePermissions = listOf(usageGranted, overlayGranted, notificationsGranted).count { it }
+    val activePermissions = listOf(
+        usageGranted,
+        overlayGranted,
+        notificationsGranted,
+        accessibilityGranted,
+    ).count { it }
     val languageEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val languageValue = if (selectedLanguageTag == null) {
         stringResource(R.string.language_auto)

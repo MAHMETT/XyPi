@@ -1,6 +1,7 @@
 package id.xypi.ui.settings
 
 import android.app.LocaleManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -23,12 +24,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import id.xypi.data.AccessibilityEnabledChecker
 import id.xypi.data.AppListLogic
 import id.xypi.data.AppLoadState
 import id.xypi.data.AppPreferencesRepository
 import id.xypi.data.AppRepository
 import id.xypi.data.gated
 import id.xypi.data.hasUsageAccessPermission
+import id.xypi.limit.CleanerAccessibilityService
 import id.xypi.limit.LimitService
 import id.xypi.ui.drawer.AlphabetRailSide
 import id.xypi.ui.theme.XypiFontScaleProvider
@@ -58,6 +61,7 @@ class SettingsActivity : ComponentActivity() {
                 var usageGranted by remember { mutableStateOf(hasUsageAccessPermission()) }
                 var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
                 var notificationsGranted by remember { mutableStateOf(hasNotificationPermission()) }
+                var accessibilityGranted by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
                 var serviceRunning by remember { mutableStateOf(LimitService.isRunning) }
                 var selectedLanguageTag by remember { mutableStateOf(currentLanguageTag(context)) }
 
@@ -65,6 +69,7 @@ class SettingsActivity : ComponentActivity() {
                     usageGranted = hasUsageAccessPermission()
                     overlayGranted = Settings.canDrawOverlays(context)
                     notificationsGranted = hasNotificationPermission()
+                    accessibilityGranted = isAccessibilityServiceEnabled(context)
                     serviceRunning = LimitService.isRunning
                     selectedLanguageTag = currentLanguageTag(context)
                 }
@@ -92,6 +97,7 @@ class SettingsActivity : ComponentActivity() {
                     usageGranted = usageGranted,
                     overlayGranted = overlayGranted,
                     notificationsGranted = notificationsGranted,
+                    accessibilityGranted = accessibilityGranted,
                     serviceRunning = serviceRunning,
                     apps = visibleApps,
                     allApps = appsForUi,
@@ -113,6 +119,7 @@ class SettingsActivity : ComponentActivity() {
                             notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
                     },
+                    onAccessibilityPermissionClick = { openAccessibilitySettings() },
                     onToggleServiceClick = {
                         if (serviceRunning) {
                             LimitService.appendLog(context, "TOGGLE_STOP")
@@ -162,6 +169,20 @@ class SettingsActivity : ComponentActivity() {
             }
             }
         }
+    }
+}
+
+private fun isAccessibilityServiceEnabled(context: Context): Boolean =
+    AccessibilityEnabledChecker.isEnabled(
+        context,
+        ComponentName(context, CleanerAccessibilityService::class.java),
+    )
+
+internal fun Context.openAccessibilitySettings() {
+    try {
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    } catch (e: Exception) {
+        openFallbackSettings()
     }
 }
 
