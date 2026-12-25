@@ -42,10 +42,18 @@ Hasil: `BUILD SUCCESSFUL`, lint lolos, 80/80 unit test lolos.
 | APK rilis (unsigned) | **1.728.810 byte** (~1,65 MiB), SHA-256 `2d4fc8a9…8703d3c55` |
 | Isi terbesar | `classes.dex` 2.438.304 B (belum terkompresi), `resources.arsc` 192.188 B, font Atkinson 114.552 B + Outfit 33.080 B |
 | Baseline profile di APK | `assets/dexopt/baseline.prof` ada (7.099 B), sumber hanya 5 aturan di `app/src/main/baseline-prof.txt` |
-| Izin APK | Tetap 5 izin sebelumnya; tanpa `INTERNET`/`QUERY_ALL_PACKAGES` (terverifikasi `aapt2 dump badging`) |
+| Izin APK | Tetap 5 `uses-permission` sebelumnya; tanpa `INTERNET`/`QUERY_ALL_PACKAGES` (terverifikasi `aapt2 dump badging`) |
 
 Catatan: APK naik dari 1.629.554 byte di `docs/rilis.md` (T9) karena commit
 sesudahnya (logo, redesign). Target PRD < 5 MB tetap terpenuhi jauh.
+
+Catatan Clean Apps (T11/T12, 25 Des 2026): tidak ada `uses-permission` baru — tetap 5 izin
+sebelumnya (`BIND_ACCESSIBILITY_SERVICE` adalah izin bind service, bukan `uses-permission`).
+Analisis Clean Apps menjalankan query `StorageStats` berurutan (beberapa detik di Redmi 9 untuk
+daftar penuh), dan otomasi per aplikasi memerlukan beberapa detik. Angka `StorageStats` dapat
+tertinggal beberapa menit setelah perubahan (statistik `installd`), karena itu total di modal
+selesai memakai ukuran `beforeBytes` saat penyegaran awal untuk tap yang terverifikasi, bukan
+query ulang di akhir.
 
 ## Baseline perangkat (sebelum perbaikan, 22 Des 2026)
 

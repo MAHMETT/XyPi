@@ -33,8 +33,7 @@ Perintah: `./gradlew lint testDebugUnitTest assembleDebug assembleRelease bundle
 
 ## 3. Izin dan deklarasi Play Console
 
-Aplikasi **tidak** memiliki `INTERNET`, `QUERY_ALL_PACKAGES`, atau AccessibilityService.
-Daftar aplikasi dibaca lewat `LauncherApps` dengan deklarasi `<queries>` MAIN/LAUNCHER (PRD §7).
+Aplikasi **tidak** memiliki izin `INTERNET` atau `QUERY_ALL_PACKAGES`. Aplikasi memiliki layanan aksesibilitas `CleanerAccessibilityService` (izin bind `BIND_ACCESSIBILITY_SERVICE`) **hanya** untuk Clean Apps di bawah pengecualian `AGENTS.md`: membaca Info aplikasi/penyimpanan Settings di perangkat dan mengetuk "Clear cache" atas inisiasi pengguna. Risiko deklarasi AccessibilityService di review Play tetap ada; v1 Clean Apps **ditahan** (belum dirilis). Daftar aplikasi dibaca lewat `LauncherApps` dengan deklarasi `<queries>` MAIN/LAUNCHER (PRD §7).
 
 | Izin | Alasan (siap tempel ke form deklarasi) |
 |---|---|
@@ -42,13 +41,17 @@ Daftar aplikasi dibaca lewat `LauncherApps` dengan deklarasi `<queries>` MAIN/LA
 | `SYSTEM_ALERT_WINDOW` | Menampilkan modal pilihan durasi sesi dan layar "Waktu habis" di atas aplikasi lain, termasuk ketika aplikasi pengganggu dibuka lewat notifikasi atau Recents. Tanpa izin ini sesi tidak bisa ditegakkan dari service latar. Diberikan pengguna lewat Pengaturan Android |
 | `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE` | Memantau aplikasi di depan secara berkala agar batas waktu bisa ditegakkan real-time (termasuk saat aplikasi target sedang dipakai). Berjalan dengan notifikasi menetap yang terlihat pengguna dan bisa dihentikan kapan saja. Subtype yang dideklarasikan di manifest: "Memantau aplikasi di depan untuk menampilkan layar batas waktu pada uji prototipe T1" |
 | `POST_NOTIFICATIONS` | Menampilkan notifikasi foreground service (indikator batas waktu aktif) dan pemberitahuan bila izin penggunaan dicabut |
+| `BIND_ACCESSIBILITY_SERVICE` (service `CleanerAccessibilityService`) | Bukan `uses-permission`. Hanya untuk Clean Apps yang diinisiasi pengguna: membuka Info aplikasi (Settings) dan mengetuk "Clear cache" pada aplikasi yang dipilih pengguna, fail-closed (teks nama paket target harus terlihat, "Clear storage"/hapus data ditolak, berhenti pada timeout/izin dicabut/proses mati). Tidak membaca layar di luar paket target, tidak mencatat atau mengirim isi layar, tanpa tangkapan layar dan tanpa jaringan; dapat dicabut kapan saja di Pengaturan Android. v1 ditahan (belum dirilis) |
 
 - **Data safety (form Play):** tidak ada data yang dikumpulkan atau dibagikan. Tidak ada akun,
   tidak ada analytics, tidak ada jaringan. Data yang diproses di perangkat: daftar aplikasi
-  terinstal (label/nama paket), preferensi pengguna (favorit, batas, jeda), hitungan pakai harian.
-  Semuanya tersimpan lokal (DataStore + file log internal) dan dikecualikan dari backup cloud,
-  transfer antarperangkat, dan `adb backup` (`allowBackup=false` + `data_extraction_rules.xml`
-  + `backup_rules.xml`).
+  terinstal (label/nama paket), preferensi pengguna (favorit, batas, jeda), hitungan pakai harian,
+  dan — hanya untuk Clean Apps atas inisiasi pengguna — layar Info aplikasi/penyimpanan Settings
+  yang dibaca lokal untuk memverifikasi paket target dan mengetuk "Clear cache" (tidak direkam
+  atau dikirim, tanpa tangkapan layar; izin aksesibilitas dapat dicabut kapan saja di Pengaturan
+  Android). Semuanya diproses hanya di perangkat dan tersimpan lokal (DataStore + file log
+  internal), dikecualikan dari backup cloud, transfer antarperangkat, dan `adb backup`
+  (`allowBackup=false` + `data_extraction_rules.xml` + `backup_rules.xml`).
 - **Iklan:** tidak ada. **Advertising ID:** tidak dipakai.
 
 ## 4. Kebijakan privasi (teks siap hosting)
